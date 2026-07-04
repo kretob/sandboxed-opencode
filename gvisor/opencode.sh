@@ -43,9 +43,27 @@ if [[ -z "${GOOGLE_CLOUD_PROJECT:-}" ]]; then
   exit 1
 fi
 
+# ── Ensure vertex location is defined in env or config ────────────────────────
 if [[ -z "${VERTEX_LOCATION:-}" ]]; then
-  echo "WARNING: VERTEX_LOCATION is not set. Defaulting to europe-west1."
-  VERTEX_LOCATION="europe-west1"
+  CONFIG_FILE="$OPENCODE_CONFIG/opencode.json"
+  if [[ -f "$CONFIG_FILE" ]]; then
+    PARSED_LOCATION=$(grep -oP '"location"\s*:\s*"\K[^"]+' "$CONFIG_FILE" || true)
+    if [[ -n "$PARSED_LOCATION" ]]; then
+      VERTEX_LOCATION="$PARSED_LOCATION"
+    else
+      echo "ERROR: VERTEX_LOCATION is not set."
+      echo "Tried to retrieve location from config file at:"
+      echo "  $CONFIG_FILE"
+      echo "but failed to parse a value from the 'location' key."
+      exit 1
+    fi
+  else
+    echo "ERROR: VERTEX_LOCATION is not set."
+    echo "Tried to retrieve location from config file at:"
+    echo "  $CONFIG_FILE"
+    echo "but the configuration file does not exist."
+    exit 1
+  fi
 fi
 
 # ── Ensure config dir + opencode.json exist ───────────────────────────────────
