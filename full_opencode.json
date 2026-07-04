@@ -1,10 +1,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  // Select provider via selecting respective default model
   "model": "google-vertex-gemini3/gemini-3.1-flash-lite",
-
   "provider": {
-    "google-vertex-gemini3": {
+    "google-vertex": {
       "npm": "@ai-sdk/google-vertex",
       "options": {
         "project": "{env:GOOGLE_CLOUD_PROJECT}",
@@ -16,20 +14,6 @@
         "gemini-3.1-flash-lite"
       ]
     },
-
-    "google-vertex-gemini2": {
-      "npm": "@ai-sdk/google-vertex",
-      "options": {
-        "project": "{env:GOOGLE_CLOUD_PROJECT}",
-        "location": "europe-west1"
-      },
-      "whitelist": [
-        "gemini-2.5-pro",
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite"
-      ]
-    },
-
     "lite-llm": {
       "npm": "@ai-sdk/openai-compatible",
       "name": "Lite LLM",
@@ -48,12 +32,9 @@
     }
   },
   "autoupdate": false,
-
-  // Security configurations
   "default_agent": "plan",
   "share": "disabled",
   "permission": {
-
     "read": {
       "*": "allow",
       ".git/*": "deny",
@@ -67,14 +48,12 @@
       "secrets.*": "deny",
       "credentials.*": "deny"
     },
-
     "edit": "ask",
     "external_directory": {
       "*": "deny"
     },
     "webfetch": "ask",
     "websearch": "ask",
-
     "bash": {
       "*": "ask",
       "sudo *": "deny",
@@ -94,7 +73,6 @@
       "git log": "allow"
     }
   },
-
   "agent": {
     "plan": {
       "permission": { "edit": "deny" }
