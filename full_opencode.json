@@ -1,0 +1,106 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Select provider via selecting respective default model
+  "model": "google-vertex-gemini3/gemini-3.1-flash-lite",
+
+  "provider": {
+    "google-vertex-gemini3": {
+      "npm": "@ai-sdk/google-vertex",
+      "options": {
+        "project": "{env:GOOGLE_CLOUD_PROJECT}",
+        "location":  "eu",
+        "baseURL": "https://aiplatform.eu.rep.googleapis.com/v1/projects/{env:GOOGLE_CLOUD_PROJECT}/locations/eu/publishers/google"
+      },
+      "whitelist": [
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite"
+      ]
+    },
+
+    "google-vertex-gemini2": {
+      "npm": "@ai-sdk/google-vertex",
+      "options": {
+        "project": "{env:GOOGLE_CLOUD_PROJECT}",
+        "location": "europe-west1"
+      },
+      "whitelist": [
+        "gemini-2.5-pro",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite"
+      ]
+    },
+
+    "lite-llm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Lite LLM",
+      "options": {
+        "baseURL": "{env:LITE_LLM_BASE_URL}",
+        "apiKey": "{env:LITE_LLM_API_KEY}"
+      },
+      "models": {
+        "claude-haiku-4.5": { "name": "Claude Haiku 4.5" },
+        "claude-sonnet-4.6": { "name": "Claude Sonnet 4.6" },
+        "claude-opus-4.6": { "name": "Claude Opus 4.6" },
+        "gpt-5.5":             { "name": "GPT-5.5" },
+        "gpt-5.4-mini":             { "name": "GPT-5.4 Mini" },
+        "gpt-5.4-nano":             { "name": "GPT-5.4 Nano" }
+      }
+    }
+  },
+  "autoupdate": false,
+
+  // Security configurations
+  "default_agent": "plan",
+  "share": "disabled",
+  "permission": {
+
+    "read": {
+      "*": "allow",
+      ".git/*": "deny",
+      ".*": "deny",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow",
+      "*.key": "deny",
+      "*.pem": "deny",
+      "id_rsa*": "deny",
+      "secrets.*": "deny",
+      "credentials.*": "deny"
+    },
+
+    "edit": "ask",
+    "external_directory": {
+      "*": "deny"
+    },
+    "webfetch": "ask",
+    "websearch": "ask",
+
+    "bash": {
+      "*": "ask",
+      "sudo *": "deny",
+      "printenv*": "deny",
+      "env*": "deny",
+      "export*": "deny",
+      "curl *": "deny",
+      "wget *": "deny",
+      "ssh *": "deny",
+      "git push*": "deny",
+      "rm -rf /*": "deny",
+      "chmod -R *": "deny",
+      "ls": "allow",
+      "ls *": "allow",
+      "git status": "allow",
+      "git diff": "allow",
+      "git log": "allow"
+    }
+  },
+
+  "agent": {
+    "plan": {
+      "permission": { "edit": "deny" }
+    },
+    "build": {
+      "permission": { "edit": "ask" }
+    }
+  }
+}
