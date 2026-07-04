@@ -1,1 +1,1 @@
-# Secure local OpenCode Setup
+# Sandboxed OpenCode
