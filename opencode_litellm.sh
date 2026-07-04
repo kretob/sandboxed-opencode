@@ -49,11 +49,11 @@ fi
 # ── Run ───────────────────────────────────────────────────────────────────────
 exec sudo docker run --rm -it \
   --runtime="$RUNTIME" \
+  --user "$(id -u):$(id -g)" \
   --cpus="2.0" \
   --memory="4g" \
   --memory-reservation="2g" \
   --memory-swap="4g" \
-  --user "$(id -u):$(id -g)" \
   -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode" \
   -e "LITE_LLM_API_KEY=$LITE_LLM_API_KEY" \
