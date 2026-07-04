@@ -53,6 +53,7 @@ exec sudo docker run --rm -it \
   --memory="4g" \
   --memory-reservation="2g" \
   --memory-swap="4g" \
+  --user "$(id -u):$(id -g)" \
   -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode" \
   -e "LITE_LLM_API_KEY=$LITE_LLM_API_KEY" \
