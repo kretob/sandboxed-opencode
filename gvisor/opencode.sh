@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# opencode.sh — Run OpenCode in a gVisor-sandboxed Docker container
+# Usage: ./opencode.sh [opencode arguments...]
+#        Place this script in your PATH (e.g. ~/bin/opencode) for global access.
+
+set -euo pipefail
+
+# ── Config ────────────────────────────────────────────────────────────────────
+IMAGE="opencode-local"
+RUNTIME="runsc"
+GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
+OPENCODE_CONFIG="$HOME/.config/opencode"
+
+# ── Validation ────────────────────────────────────────────────────────────────
+if [[ ! -f "$GCP_ADC" ]]; then
+  echo "ERROR: GCP Application Default Credentials not found at:"
+  echo "  $GCP_ADC"
+  echo "Run: gcloud auth application-default login"
+  exit 1
+fi
+
+if [[ -z "${GOOGLE_CLOUD_PROJECT:-}" ]]; then
+  echo "ERROR: GOOGLE_CLOUD_PROJECT is not set."
+  echo "Run: export GOOGLE_CLOUD_PROJECT=<your-project-id>"
+  exit 1
+fi
+
+if [[ -z "${VERTEX_LOCATION:-}" ]]; then
+  echo "WARNING: VERTEX_LOCATION is not set. Defaulting to europe-west1."
+  VERTEX_LOCATION="europe-west1"
+fi
+
+# ── Ensure config dir + opencode.json exist ───────────────────────────────────
+mkdir -p "$OPENCODE_CONFIG"
+if [[ ! -f "$OPENCODE_CONFIG/opencode.json" ]]; then
+  echo "WARNING: No opencode.json found. Create $OPENCODE_CONFIG/opencode.json"
+fi
+
+# ── Run ───────────────────────────────────────────────────────────────────────
+exec sudo docker run --rm -it \
+  --runtime="$RUNTIME" \
+  -v "$(pwd):/workspace" \
+  -v "$OPENCODE_CONFIG:/root/.config/opencode" \
+  -v "$GCP_ADC:/gcp/adc.json:ro" \
+  -e "GOOGLE_APPLICATION_CREDENTIALS=/gcp/adc.json" \
+  -e "GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT" \
+  -e "VERTEX_LOCATION=$VERTEX_LOCATION" \
+  "$IMAGE" "$@"
