@@ -3,12 +3,18 @@
   "model": "google-vertex/gemini-2.5-flash",
   "provider": {
     "google-vertex": {
+      "npm": "@ai-sdk/google-vertex",
+      "options": {
+        "project": "{env:GOOGLE_CLOUD_PROJECT}",
+        "location": "{env:VERTEX_LOCATION}",
+        "baseURL": "https://aiplatform.eu.rep.googleapis.com/v1/projects/{env:GOOGLE_CLOUD_PROJECT}/locations/eu/publishers/google"
+      },
       "whitelist": [
         "gemini-2.5-flash",
         "gemini-3.5-flash",
         "gemini-2.5-flash-lite",
         "gemini-3.1-flash-lite"
-	]
+      ]
     }
   }
 }
