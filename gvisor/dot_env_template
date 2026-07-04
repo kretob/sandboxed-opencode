@@ -1,0 +1,5 @@
+export LITE_LLM_API_KEY='<API KEY>'
+export LITE_LLM_BASE_URL='<Base URL>'
+
+export GOOGLE_CLOUD_PROJECT='<Project ID>'
+export VERTEX_LOCATION='<Region>'

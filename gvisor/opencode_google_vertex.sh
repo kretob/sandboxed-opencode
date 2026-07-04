@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
+################################# Google Vertex ################################
 # opencode.sh — Run OpenCode in a gVisor-sandboxed Docker container
-# Usage: ./opencode.sh [opencode arguments...]
+# Usage: ./opencode.sh [-d mounted-dir] [opencode arguments...]
 # Place this script in your PATH (e.g. ~/bin/opencode) for global access.
-# Currently connected to GCP Vertex LLMs
 
 set -euo pipefail
 
@@ -12,6 +12,7 @@ RUNTIME="runsc"
 GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
 OPENCODE_CONFIG="$HOME/.config/opencode"
 WORKSPACE_DIR="$(pwd)"
+CONTAINER_HOME_DIR="/home/opencodeuser"
 
 # ── Parse optional --dir / -d argument ───────────────────────────────────────
 PASSTHROUGH_ARGS=()
@@ -80,7 +81,7 @@ exec sudo docker run --rm -it \
   --memory-reservation="2g" \
   --memory-swap="4g" \
   -v "$WORKSPACE_DIR:/workspace" \
-  -v "$OPENCODE_CONFIG:/root/.config/opencode" \
+  -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode" \
   -v "$GCP_ADC:/gcp/adc.json:ro" \
   -e "GOOGLE_APPLICATION_CREDENTIALS=/gcp/adc.json" \
   -e "GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT" \
