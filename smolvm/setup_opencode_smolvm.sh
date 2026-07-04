@@ -22,7 +22,7 @@
 set -euo pipefail
 
 VM_NAME="opencode-dev"
-SNAPSHOT_NAME="opencode-ready"
+SNAPSHOT_NAME="opencode_snapshot"
 HOST_OPENCODE_CONFIG="${HOME}/.config/opencode/opencode.json"
 HOST_ADC="${HOME}/.config/gcloud/application_default_credentials.json"
 
@@ -57,19 +57,20 @@ echo "    ADC     : $HOST_ADC"
 ##############################################################################
 echo ""
 echo "==> [2/7] Creating SmolVM '$VM_NAME'..."
-smolvm machine create --net "$VM_NAME" 2>/dev/null \
+smolvm machine create --net "$VM_NAME" \
   --image ubuntu \
   --env GOOGLE_APPLICATION_CREDENTIALS=/root/.config/gcloud/application_default_credentials.json \
   --env GOOGLE_CLOUD_PROJECT="${GOOGLE_CLOUD_PROJECT}" \
-  --env VERTEXAI_PROJECT="${GOOGLE_CLOUD_PROJECT}"\
+  --env VERTEXAI_PROJECT="${GOOGLE_CLOUD_PROJECT}" \
   --env VERTEXAI_LOCATION="${VERTEX_LOCATION}" \
+  2>/dev/null \
   || echo "    (VM already exists - continuing)"
 
 ##############################################################################
 # 2 Start machine and install curl + bash
 ##############################################################################
 echo ""
-echo "==> [3/7] Installing curl + bash"
+echo "==> [3/7] Installing curl + ca-certificates"
 smolvm machine start --name "$VM_NAME"
 smolvm machine exec --name "$VM_NAME" -- bash -c \
   'DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y --no-install-recommends curl ca-certificates'
@@ -82,7 +83,10 @@ echo "==> [4/7] Installing OpenCode inside the VM..."
 
 smolvm machine exec --name "$VM_NAME" -- bash -c "curl -fsSL https://opencode.ai/install | bash"
 smolvm machine exec --name "$VM_NAME" -- bash -c "ln -sf /root/.opencode/bin/opencode /usr/local/bin/opencode"
-echo "get version"
+
+echo ""
+echo "=> get version"
+
 smolvm machine exec --name "$VM_NAME" -- bash -c "opencode --version"
 
 
@@ -111,8 +115,11 @@ echo "    ADC and env vars configured."
 ##############################################################################
 # 6. Save a reusable snapshot
 ##############################################################################
-# echo ""
-# echo "==> [7/7] Saving snapshot '$SNAPSHOT_NAME' for reuse..."
+echo ""
+echo "==> [7/7] Saving snapshot '$SNAPSHOT_NAME' for reuse..."
+smolvm machine stop --name "$VM_NAME"
+smolvm pack create --from-vm "$VM_NAME" --output "$SNAPSHOT_NAME" 
+
 # smolvm snapshot create "$VM_NAME" --snapshot-id "$SNAPSHOT_NAME" --resume-source 2>/dev/null \
 #   || echo "    (Snapshot command not available in this smolvm version - skipping)"
 
@@ -120,28 +127,31 @@ echo "    ADC and env vars configured."
 # 7. Create the daily-use launcher on the HOST
 ##############################################################################
 LAUNCHER="$HOME/opencode.sh"
-cat > "$LAUNCHER" << 'LAUNCHER_SCRIPT'
+cat > "$LAUNCHER" << LAUNCHER_SCRIPT
 #!/usr/bin/env bash
 # opencode.sh - launch OpenCode inside the SmolVM
 # Usage: ./opencode.sh [/optional/path/to/project]
 #
 # ADC tokens expire after ~1 hour, so credentials are refreshed on every run.
 
-#!/usr/bin/env bash
 set -euo pipefail
 
 VM_NAME="opencode-dev"
-HOST_ADC="${HOME}/.config/gcloud/application_default_credentials.json"
+HOST_ADC="\${HOME}/.config/gcloud/application_default_credentials.json"
 
-if [ -f "$HOST_ADC" ]; then
-  smolvm machine cp "$HOST_ADC" "$VM_NAME":/root/.config/gcloud/application_default_credentials.json
+ROWS=\$(tput lines)
+COLS=\$(tput cols)
+
+./$SNAPSHOT_NAME run -v ./:/root/opencode:ro
+smolvm machine start --name "\$VM_NAME" 
+
+smolvm machine exec --name "\$VM_NAME" -it -- bash -c \
+  "stty rows \${ROWS} cols \${COLS}; export TERM=xterm-256color; opencode"
+
+if [ -f "\$HOST_ADC" ]; then
+  smolvm machine cp "\$HOST_ADC" "\$VM_NAME":/root/.config/gcloud/application_default_credentials.json
 fi
 
-ROWS=$(tput lines)
-COLS=$(tput cols)
-
-smolvm machine exec --name "$VM_NAME" -it -- bash -c \
-  "stty rows ${ROWS} cols ${COLS}; export TERM=xterm-256color; opencode"
 LAUNCHER_SCRIPT
 
 chmod +x "$LAUNCHER"
