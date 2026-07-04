@@ -11,6 +11,23 @@ IMAGE="opencode-local"
 RUNTIME="runsc"
 GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
 OPENCODE_CONFIG="$HOME/.config/opencode"
+WORKSPACE_DIR="$(pwd)"
+
+# ── Parse optional --dir / -d argument ───────────────────────────────────────
+PASSTHROUGH_ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -d|--dir)
+      [[ -z "${2:-}" ]] && { echo "ERROR: --dir requires a path argument."; exit 1; }
+      WORKSPACE_DIR="$(realpath "$2")"
+      shift 2
+      ;;
+    *)
+      PASSTHROUGH_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
 
 # ── Validation ────────────────────────────────────────────────────────────────
 if [[ ! -f "$GCP_ADC" ]]; then
@@ -44,7 +61,7 @@ exec sudo docker run --rm -it \
   --memory="4g" \
   --memory-reservation="2g" \
   --memory-swap="4g" \
-  -v "$(pwd):/workspace" \
+  -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:/root/.config/opencode" \
   -v "$GCP_ADC:/gcp/adc.json:ro" \
   -e "GOOGLE_APPLICATION_CREDENTIALS=/gcp/adc.json" \
