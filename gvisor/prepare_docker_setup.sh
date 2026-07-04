@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-sudo docker build -t opencode-local .
+sudo docker build --no-cache -t opencode-local .
 
 mkdir -p ~/bin
 cp opencode.sh ~/bin/opencode
