@@ -111,10 +111,10 @@ echo "    ADC and env vars configured."
 ##############################################################################
 # 6. Save a reusable snapshot
 ##############################################################################
-echo ""
-echo "==> [7/7] Saving snapshot '$SNAPSHOT_NAME' for reuse..."
-smolvm snapshot create "$VM_NAME" --snapshot-id "$SNAPSHOT_NAME" --resume-source 2>/dev/null \
-  || echo "    (Snapshot command not available in this smolvm version - skipping)"
+# echo ""
+# echo "==> [7/7] Saving snapshot '$SNAPSHOT_NAME' for reuse..."
+# smolvm snapshot create "$VM_NAME" --snapshot-id "$SNAPSHOT_NAME" --resume-source 2>/dev/null \
+#   || echo "    (Snapshot command not available in this smolvm version - skipping)"
 
 ##############################################################################
 # 7. Create the daily-use launcher on the HOST
@@ -127,17 +127,21 @@ cat > "$LAUNCHER" << 'LAUNCHER_SCRIPT'
 #
 # ADC tokens expire after ~1 hour, so credentials are refreshed on every run.
 
+#!/usr/bin/env bash
 set -euo pipefail
 
 VM_NAME="opencode-dev"
 HOST_ADC="${HOME}/.config/gcloud/application_default_credentials.json"
 
-# Refresh ADC credentials
 if [ -f "$HOST_ADC" ]; then
   smolvm machine cp "$HOST_ADC" "$VM_NAME":/root/.config/gcloud/application_default_credentials.json
 fi
 
-smolvm machine exec --name "$VM_NAME" -it -- bash -c "opencode"
+ROWS=$(tput lines)
+COLS=$(tput cols)
+
+smolvm machine exec --name "$VM_NAME" -it -- bash -c \
+  "stty rows ${ROWS} cols ${COLS}; export TERM=xterm-256color; opencode"
 LAUNCHER_SCRIPT
 
 chmod +x "$LAUNCHER"
@@ -149,11 +153,6 @@ echo ""
 echo "╔══════════════════════════════════════════════════════════╗"
 echo "║  Setup complete!                                         ║"
 echo "║                                                          ║"
-echo "║  Snapshot saved as: $SNAPSHOT_NAME                       ║"
-echo "║  To reuse on a new machine, restore the snapshot first:  ║"
-echo "║    smolvm snapshot restore "$SNAPSHOT_NAME" --resume     ║"
-echo "║                                                          ║"
 echo "║  To start OpenCode at any time:                          ║"
 echo "║    ~/opencode.sh                                         ║"
 echo "╚══════════════════════════════════════════════════════════╝"
-# TODO: Fix visualization after running ~/opencode.sh
