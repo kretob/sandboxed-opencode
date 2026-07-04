@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # opencode.sh — Run OpenCode in a gVisor-sandboxed Docker container
 # Usage: ./opencode.sh [opencode arguments...]
-#        Place this script in your PATH (e.g. ~/bin/opencode) for global access.
+# Place this script in your PATH (e.g. ~/bin/opencode) for global access.
+# Currently connected to GCP Vertex LLMs
 
 set -euo pipefail
 
@@ -39,6 +40,10 @@ fi
 # ── Run ───────────────────────────────────────────────────────────────────────
 exec sudo docker run --rm -it \
   --runtime="$RUNTIME" \
+  --cpus="2.0" \
+  --memory="4g" \
+  --memory-reservation="2g" \
+  --memory-swap="4g" \
   -v "$(pwd):/workspace" \
   -v "$OPENCODE_CONFIG:/root/.config/opencode" \
   -v "$GCP_ADC:/gcp/adc.json:ro" \
