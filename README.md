@@ -11,11 +11,28 @@ Run the setup script to install Docker, install the gVisor runtime (`runsc`), re
 ```
 
 ### 2. Build the Docker Image & Install CLI Wrapper
-Build the local `opencode-local` image and copy the `opencode` wrapper script to your `~/bin/` directory:
+
+#### A. Build the Docker Image
+Build the local `opencode-local` image:
 ```bash
-./prepare_docker_setup.sh
+sudo docker build --no-cache -t opencode-local .
 ```
-*Note: Ensure `~/bin` is added to your `PATH` (the script appends the export command to your `~/.bashrc`).*
+*Note: If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper scripts (`opencode.sh`, `opencode_google_vertex.sh`, or `opencode_litellm.sh`).*
+
+#### B. Install the CLI Wrapper
+Copy your chosen wrapper script (e.g., `opencode.sh`) to your `~/bin/` directory and make it executable:
+```bash
+mkdir -p ~/bin
+cp opencode.sh ~/bin/opencode
+chmod +x ~/bin/opencode
+```
+
+#### C. Ensure `~/bin` is in your PATH
+Add `~/bin` to your `PATH` by appending the following to your `~/.bashrc` (if not already there):
+```bash
+echo 'export PATH="$HOME/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
 
 ### 3. Configuration
 Place your configuration file at `~/.config/opencode/opencode.json`. You can use the provided `full_opencode.json` as a starting template.
@@ -32,9 +49,8 @@ gcloud auth application-default login
 export GOOGLE_CLOUD_PROJECT="your-project-id"
 export VERTEX_LOCATION="europe-west1" # or define it inside opencode.json
 
-opencode [arguments...]
+opencode [arguments...] [-d /path/to/workspace] [arguments...]
 ```
-*Note: Use `opencode -d /path/to/workspace` to mount a custom workspace directory.*
 
 ### Option B: Using LiteLLM
 Configure your LiteLLM environment variables and run the LiteLLM-specific wrapper:
