@@ -49,7 +49,7 @@ gcloud auth application-default login
 export GOOGLE_CLOUD_PROJECT="your-project-id"
 export VERTEX_LOCATION="europe-west1" # or define it inside opencode.json
 
-opencode [arguments...] [-d /path/to/workspace] [arguments...]
+opencode [-d /path/to/workspace] [arguments...]
 ```
 
 ### Option B: Using LiteLLM
