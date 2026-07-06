@@ -35,7 +35,7 @@ source ~/.bashrc
 ```
 
 ### 3. Configuration
-Place your configuration file at `~/.config/opencode/opencode.json`. You can use the provided `full_opencode.json` as a starting template.
+Place your configuration file at the directory set by `OPENCODE_CONFIG` (default: `$HOME/.config/opencode`) at the beginning of the opencode.sh scripts. You can use the provided `full_opencode.json` as a starting template. Other configurations like `skills/` can be placed there, too.
 
 ---
 
