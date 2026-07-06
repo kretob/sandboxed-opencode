@@ -17,13 +17,13 @@ Build the local `opencode-local` image:
 ```bash
 sudo docker build --no-cache -t opencode-local .
 ```
-*Note: If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper scripts (`opencode.sh`, `opencode_google_vertex.sh`, or `opencode_litellm.sh`).*
+*Note: If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper scripts (`opencode_google_vertex.sh` or `opencode_litellm.sh`).*
 
 #### B. Install the CLI Wrapper
-Copy your chosen wrapper script (e.g., `opencode.sh`) to your `~/bin/` directory and make it executable:
+Copy your chosen wrapper script (e.g., `opencode_litellm.sh`) to your `~/bin/` directory and make it executable:
 ```bash
 mkdir -p ~/bin
-cp opencode.sh ~/bin/opencode
+cp opencode_litellm.sh ~/bin/opencode
 chmod +x ~/bin/opencode
 ```
 
