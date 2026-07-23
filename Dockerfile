@@ -1,5 +1,7 @@
 FROM ubuntu:24.04
 
+ARG OPENCODE_VERSION=1.18.4
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       curl \
@@ -13,8 +15,8 @@ RUN useradd -m -s /bin/bash opencodeuser
 USER opencodeuser
 WORKDIR /home/opencodeuser
 
-# Install OpenCode via official install script
-RUN curl -fsSL https://opencode.ai/install | bash
+# Install a reviewed OpenCode release via the official install script.
+RUN curl -fsSL https://opencode.ai/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path
 
 # Pre-create runtime state/cache dirs and open permissions so any host UID
 # (passed via --user at runtime) can write to them without sudo.
