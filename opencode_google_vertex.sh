@@ -44,7 +44,7 @@ if [[ -z "${GOOGLE_CLOUD_PROJECT:-}" ]]; then
   exit 1
 fi
 
-── Ensure vertex location is defined in env or config ────────────────────────
+# ── Ensure vertex location is defined in env or config ────────────────────────
 if [[ -z "${GOOGLE_VERTEX_LOCATION:-}" ]]; then
   CONFIG_FILE="$OPENCODE_CONFIG/opencode.json"
   if [[ -f "$CONFIG_FILE" ]]; then
