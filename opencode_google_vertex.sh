@@ -82,9 +82,11 @@ exec sudo docker run --rm -it \
   --memory-reservation="2g" \
   --memory-swap="4g" \
   -v "$WORKSPACE_DIR:/workspace" \
-  -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode" \
+  -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
   -v "$GCP_ADC:/gcp/adc.json:ro" \
+  -e "HOME=$CONTAINER_HOME_DIR" \
+  -e "OPENCODE_CONFIG_ROOT=$CONTAINER_HOME_DIR/.config/opencode" \
   -e "GOOGLE_APPLICATION_CREDENTIALS=/gcp/adc.json" \
   -e "GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT" \
   -e "GOOGLE_VERTEX_LOCATION=$GOOGLE_VERTEX_LOCATION" \
-  "$IMAGE" "$@"
+  "$IMAGE" "${PASSTHROUGH_ARGS[@]}"
