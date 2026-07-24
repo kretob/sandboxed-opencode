@@ -45,21 +45,21 @@ if [[ -z "${GOOGLE_CLOUD_PROJECT:-}" ]]; then
 fi
 
 # ── Ensure vertex location is defined in env or config ────────────────────────
-if [[ -z "${VERTEX_LOCATION:-}" ]]; then
+if [[ -z "${GOOGLE_VERTEX_LOCATION:-}" ]]; then
   CONFIG_FILE="$OPENCODE_CONFIG/opencode.json"
   if [[ -f "$CONFIG_FILE" ]]; then
     PARSED_LOCATION=$(grep -oP '"location"\s*:\s*"\K[^"]+' "$CONFIG_FILE" || true)
     if [[ -n "$PARSED_LOCATION" ]]; then
-      VERTEX_LOCATION="$PARSED_LOCATION"
+      GOOGLE_VERTEX_LOCATION="$PARSED_LOCATION"
     else
-      echo "ERROR: VERTEX_LOCATION is not set."
+      echo "ERROR: GOOGLE_VERTEX_LOCATION is not set."
       echo "Tried to retrieve location from config file at:"
       echo "  $CONFIG_FILE"
       echo "but failed to parse a value from the 'location' key."
       exit 1
     fi
   else
-    echo "ERROR: VERTEX_LOCATION is not set."
+    echo "ERROR: GOOGLE_VERTEX_LOCATION is not set."
     echo "Tried to retrieve location from config file at:"
     echo "  $CONFIG_FILE"
     echo "but the configuration file does not exist."
@@ -82,9 +82,11 @@ exec sudo docker run --rm -it \
   --memory-reservation="2g" \
   --memory-swap="4g" \
   -v "$WORKSPACE_DIR:/workspace" \
-  -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode" \
+  -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
   -v "$GCP_ADC:/gcp/adc.json:ro" \
+  -e "HOME=$CONTAINER_HOME_DIR" \
+  -e "OPENCODE_CONFIG_ROOT=$CONTAINER_HOME_DIR/.config/opencode" \
   -e "GOOGLE_APPLICATION_CREDENTIALS=/gcp/adc.json" \
   -e "GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT" \
-  -e "VERTEX_LOCATION=$VERTEX_LOCATION" \
-  "$IMAGE" "$@"
+  -e "GOOGLE_VERTEX_LOCATION=$GOOGLE_VERTEX_LOCATION" \
+  "$IMAGE" "${PASSTHROUGH_ARGS[@]}"

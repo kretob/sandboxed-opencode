@@ -55,7 +55,9 @@ exec sudo docker run --rm -it \
   --memory-reservation="2g" \
   --memory-swap="4g" \
   -v "$WORKSPACE_DIR:/workspace" \
-  -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode" \
+  -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
+  -e "HOME=$CONTAINER_HOME_DIR" \
+  -e "OPENCODE_CONFIG_ROOT=$CONTAINER_HOME_DIR/.config/opencode" \
   -e "LITE_LLM_API_KEY=$LITE_LLM_API_KEY" \
   -e "LITE_LLM_BASE_URL=$LITE_LLM_BASE_URL" \
-  "$IMAGE" "$@"
+  "$IMAGE" "${PASSTHROUGH_ARGS[@]}"
