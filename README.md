@@ -37,6 +37,25 @@ source ~/.bashrc
 ### 3. Configuration
 Place your configuration file at the directory set by `OPENCODE_CONFIG` (default: `$HOME/.config/opencode`) at the beginning of the opencode.sh scripts. You can use the provided `full_opencode.json` as a starting template. Other configurations like `skills/` can be placed there, too.
 
+### 4. Custom System Prompts
+OpenCode supports custom system prompts to tailor agent behavior for different modes (`plan`/`build`) and models. Pre-built prompt files are provided in the `agents/` directory.
+
+To use them, copy the desired `.md` files into either:
+- Your user configuration directory: `~/.config/opencode/agents/`
+- Or a project-specific directory: `.opencode/agents/`
+
+```bash
+# User-level (applies globally)
+mkdir -p ~/.config/opencode/agents
+cp agents/*.md ~/.config/opencode/agents/
+
+# Project-level (applies only to this project)
+mkdir -p .opencode/agents
+cp agents/*.md .opencode/agents/
+```
+
+Each file's frontmatter defines its `description`, `mode`, `model`, and `permission` settings (e.g., `plan_*.md` files deny edits for read-only planning, while `build_*.md` files allow full read/write access).
+
 ---
 
 ## Running OpenCode
@@ -47,7 +66,7 @@ Ensure you have authenticated and configured your environment variables:
 gcloud auth application-default login
 
 export GOOGLE_CLOUD_PROJECT="your-project-id"
-export VERTEX_LOCATION="europe-west1" # or define it inside opencode.json
+export GOOGLE_VERTEX_LOCATION="europe-west1" # or define it inside opencode.json
 
 opencode [-d /path/to/workspace] [arguments...]
 ```
