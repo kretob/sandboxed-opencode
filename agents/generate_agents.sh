@@ -11,29 +11,28 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROMPTS_DIR="$SCRIPT_DIR/../prompts"
+PROMPTS_DIR="$SCRIPT_DIR/../prompts/full_system_prompts/"
 
 AGENT_HEADER=$(cat <<EOF
 ---
-description: Custom prompt <model> plan agent
+description: With custom system prompt
 mode: primary
 model: <model>
 permission:
   edit: deny
-  bash: ask
 ---
 EOF
 )
 
-for prompt_file in "$PROMPTS_DIR"/full_*.txt; do
-  base="$(basename "$prompt_file")"          # e.g. full_anthropic.txt
-  model="${base#full_}"                      # e.g. anthropic.txt
-  model="${model%.txt}"                       # e.g. anthropic
+for prompt_file in "$PROMPTS_DIR"/*.txt; do
+  base="$(basename "$prompt_file")"
 
-  output_file="$SCRIPT_DIR/plan-$model.md"
+  agent_name="${base%.txt}"
+
+  output_file="$SCRIPT_DIR/$agent_name.md"
 
   {
-    echo "$AGENT_HEADER" | sed "s/description: planning agent with <model> system prompt/description: planning agent with $model system prompt/"
+    echo "$AGENT_HEADER"
     echo
     cat "$prompt_file"
   } > "$output_file"
