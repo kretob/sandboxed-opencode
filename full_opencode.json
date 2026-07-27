@@ -1,6 +1,7 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "google-vertex/gemini-3.1-flash-lite",
+  "model": "google-vertex/gemini-3.5-flash",
+  "small_model": "google-vertex/gemini-3.1-flash-lite",
   "provider": {
     "google-vertex": {
       "npm": "@ai-sdk/google-vertex",
@@ -33,7 +34,7 @@
       }
     }
   },
-  "autoupdate": false,
+  "autoupdate": "notify",
   "default_agent": "plan",
   "share": "disabled",
   "permission": {
@@ -41,6 +42,7 @@
       "*": "allow",
       ".git/*": "deny",
       ".*": "deny",
+      ".venv/*": "ask",
       "*.env": "deny",
       "*.env.*": "deny",
       "*.env.example": "allow",
