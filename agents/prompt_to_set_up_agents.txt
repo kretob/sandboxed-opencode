@@ -14,6 +14,6 @@ Only edit the `model:` line in each file's front-matter; leave the rest of the f
 
 Add the line `color: <hex-color-code>` to each agent front-matter. Use the following color mappings:
 - Gemini -> #6E66FF
-- GLM / Default -> #FF4792
-- Claude / Anthropic -> #FFA44F
+- GLM -> #FF4792
+- Claude -> #FFA44F
 - GPT -> #00AD73
