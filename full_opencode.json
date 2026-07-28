@@ -79,10 +79,12 @@
   },
   "agent": {
     "plan": {
-      "permission": { "edit": "deny" }
+      "permission": { "edit": "deny" },
+      "color": "#FFFFFF"
     },
     "build": {
-      "permission": { "edit": "ask" }
+      "permission": { "edit": "ask" },
+      "color": "#FFFFFF"
     }
   }
 }

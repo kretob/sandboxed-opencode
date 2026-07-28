@@ -1,0 +1,19 @@
+# Add correct model to agent prompt front-matter
+
+Read `full_opencode.json` to get the provider/model definitions (providers: `google-vertex`, `lite-llm`). For each `.md` file in `agents/`, set the `model:` field in its YAML front-matter to `<provider>/<model-id>`, matching the model referenced by the agent's `description`.
+
+Mapping (display name -> provider/model-id):
+- Gemini 3.5 Flash -> `google-vertex/gemini-3.5-flash`
+- GLM 5 -> `lite-llm/zai.glm-5`
+- Claude Sonnet -> `lite-llm/claude-sonnet-5`
+- GPT Terra -> `lite-llm/gpt-5.6-terra`
+
+Only edit the `model:` line in each file's front-matter; leave the rest of the file unchanged.
+
+# Add fitting colors to agents
+
+Add the line `color: <hex-color-code>` to each agent front-matter. Use the following color mappings:
+- Gemini -> #6E66FF
+- GLM -> #FF4792
+- Claude -> #FFA44F
+- GPT -> #00AD73
