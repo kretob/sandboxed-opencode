@@ -22,6 +22,7 @@ OUTPUT_DIR="$SCRIPT_DIR/full_system_prompts"
 # Ordered list of prompt chunks to prepend to every generated prompt.
 GENERAL_CHUNKS=(
   "sandboxed_opencode.txt"
+  "available_tools_in_container.txt"
 )
 
 # List of agent-specific chunks. Each produces its own output file per model
