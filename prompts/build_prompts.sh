@@ -16,6 +16,7 @@ OUTPUT_DIR="$SCRIPT_DIR"
 # Ordered list of prompt chunks to prepend to every model system prompt.
 CHUNKS=(
   "sandboxed_opencode.txt"
+  "available_tools_in_container.txt"
 )
 
 for model_file in "$MODEL_DIR"/*.txt; do

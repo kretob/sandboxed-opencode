@@ -6,7 +6,15 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       curl \
       ca-certificates \
-      git && \
+      git \
+      ripgrep \
+      fd-find \
+      jq \
+      tree \
+      unzip \
+      sqlite3 \
+      file \
+      less && \
     rm -rf /var/lib/apt/lists/*
 
 # Non-root user — NO sudo granted
