@@ -15,6 +15,11 @@
 
 set -euo pipefail
 
+die() {
+  printf "ERROR: %s\n" "$*" >&2
+  exit 1
+}
+
 # ── Config ────────────────────────────────────────────────────────────────────
 CONFIG_FILE="${OPENCODE_CONFIG:-$HOME/.config/opencode}/opencode.json"
 API_URL="${LITE_LLM_MODEL_INFO_URL:-https://ai.exxeta.info/v2/model/info}"
@@ -24,12 +29,12 @@ PROVIDER_KEY="lite-llm"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -c|--config)
-      [[ -z "${2:-}" ]] && { echo "ERROR: --config requires a path argument." >&2; exit 1; }
+      [[ -z "${2:-}" ]] && die "--config requires a path argument."
       CONFIG_FILE="$(realpath "$2")"
       shift 2
       ;;
     -u|--url)
-      [[ -z "${2:-}" ]] && { echo "ERROR: --url requires a URL argument." >&2; exit 1; }
+      [[ -z "${2:-}" ]] && die "--url requires a URL argument."
       API_URL="$2"
       shift 2
       ;;
@@ -38,8 +43,7 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     *)
-      echo "ERROR: Unknown argument '$1'." >&2
-      exit 1
+      die "Unknown argument '$1'."
       ;;
   esac
 done
@@ -47,15 +51,13 @@ done
 # ── Ensure required tools are available ───────────────────────────────────────
 for cmd in curl jq; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "ERROR: '$cmd' is required but not installed." >&2
-    exit 1
+    die "'$cmd' is required but not installed."
   fi
 done
 
 # ── Ensure bearer token is set ────────────────────────────────────────────────
 if [[ -z "${LITE_LLM_MODEL_INFO:-}" ]]; then
-  echo "ERROR: 'LITE_LLM_MODEL_INFO' is not set." >&2
-  exit 1
+  die "'LITE_LLM_MODEL_INFO' is not set."
 fi
 
 # ── Ensure target config file exists ──────────────────────────────────────────
@@ -71,8 +73,7 @@ echo "Fetching model info from: $API_URL"
 CURL_OUTPUT="$(curl -s -w '\n%{http_code}' -X GET "$API_URL?page=1&size=100" \
   -H "Authorization: Bearer ${LITE_LLM_MODEL_INFO}" \
   -H "accept: application/json")" || {
-    echo "ERROR: Failed to reach '$API_URL' (curl error)." >&2
-    exit 1
+    die "Failed to reach '$API_URL' (curl error)."
   }
 
 HTTP_STATUS="${CURL_OUTPUT##*$'\n'}"
@@ -85,7 +86,7 @@ if [[ ! "$HTTP_STATUS" =~ ^2[0-9][0-9]$ ]]; then
   exit 1
 fi
 
-if ! echo "$RESPONSE" | jq empty >/dev/null 2>&1; then
+if ! jq empty <<<"$RESPONSE" >/dev/null 2>&1; then
   echo "ERROR: API response is not valid JSON." >&2
   echo "Response body:" >&2
   echo "$RESPONSE" >&2
@@ -93,7 +94,7 @@ if ! echo "$RESPONSE" | jq empty >/dev/null 2>&1; then
 fi
 
 # ── Warn if the response may be truncated by pagination ──────────────────────
-MODEL_COUNT="$(echo "$RESPONSE" | jq '.data | length')"
+MODEL_COUNT="$(jq '.data | length' <<<"$RESPONSE")"
 if [[ "$MODEL_COUNT" -ge 100 ]]; then
   echo "WARNING: API returned $MODEL_COUNT model(s), which meets the requested" >&2
   echo "  page size (100). There may be additional models on further pages that" >&2
