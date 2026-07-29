@@ -1,0 +1,4 @@
+# Available tools in this container
+- ripgrep (rg), fd-find (fd), jq, tree, sqlite3, unzip, file, less
+- Python (only if Python project, otherwise not installed): use `.venv` in project root (created via `uv sync`), run tests with `uv run pytest`
+- No sudo, no network access beyond what is pre-installed
