@@ -1,6 +1,6 @@
 FROM ubuntu:24.04
 
-ARG OPENCODE_VERSION=1.18.4
+ARG OPENCODE_VERSION=1.18.9
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
