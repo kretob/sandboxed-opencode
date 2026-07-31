@@ -11,8 +11,6 @@ setup() {
   mock_docker
   mock_sudo
 
-  # isolate HOME so the script's config dir handling never touches the
-  # real ~/.config/opencode on the test-running machine
   isolate_home
 
   export LITE_LLM_API_KEY="mock-api-key"
