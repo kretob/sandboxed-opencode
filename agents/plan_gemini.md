@@ -2,9 +2,9 @@
 description: With custom system prompt
 mode: primary
 model: google-vertex/gemini-3.5-flash
+color: #6E66FF
 permission:
   edit: deny
-color: "#6E66FF"
 ---
 
 # Role
