@@ -13,9 +13,9 @@ INNER_EOF
 }
 
 mock_sudo() {
-# Pass-through mock: just exec the command that was passed to sudo,
-# ignoring any sudo-specific flags (-n, -E, -u, etc.) since real
-# privilege escalation isn't needed/available in tests.
+  # Pass-through mock: just exec the command that was passed to sudo,
+  # ignoring any sudo-specific flags (-n, -E, -u, etc.) since real
+  # privilege escalation isn't needed/available in tests.
   mkdir -p "$BATS_FILE_TMPDIR/bin"
   cat > "$BATS_FILE_TMPDIR/bin/sudo" <<'INNER_EOF'
 #!/usr/bin/env bash

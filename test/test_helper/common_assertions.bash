@@ -4,6 +4,7 @@
 # script and asserts on its output; the calling @test still provides the
 # test name/description shown in failure output.
 
+# --- Docker invocation / passthrough args ---
 assert_passes_through_extra_args() {
   local script="$1"
   run "$script" foo --bar baz
@@ -19,6 +20,7 @@ assert_docker_run_flags() {
   assert_output --partial "opencode-local"
 }
 
+# --- --dir / -d argument handling ---
 assert_dir_flag_requires_argument() {
   local script="$1"
   run "$script" --dir
@@ -36,6 +38,7 @@ assert_custom_workspace_mounted() {
   assert_output --partial "-v $custom_dir:/workspace"
 }
 
+# --- Config directory handling ---
 assert_creates_opencode_config_dir() {
   local script="$1"
   # $HOME/.config/opencode is expected to not exist yet in the isolated test HOME
