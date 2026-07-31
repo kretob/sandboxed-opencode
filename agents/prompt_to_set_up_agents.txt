@@ -4,7 +4,7 @@ Read `full_opencode.json` to get the provider/model definitions (providers: `goo
 
 Mapping (display name -> provider/model-id):
 - Gemini 3.5 Flash -> `google-vertex/gemini-3.5-flash`
-- GLM 5 -> `lite-llm/zai.glm-5`
+- GLM 5 / Default -> `lite-llm/zai.glm-5`
 - Claude Sonnet -> `lite-llm/claude-sonnet-5`
 - GPT Terra -> `lite-llm/gpt-5.6-terra`
 
@@ -14,6 +14,6 @@ Only edit the `model:` line in each file's front-matter; leave the rest of the f
 
 Add the line `color: <hex-color-code>` to each agent front-matter. Use the following color mappings:
 - Gemini -> #6E66FF
-- GLM -> #FF4792
+- GLM / default -> #FF4792
 - Claude -> #FFA44F
 - GPT -> #00AD73
