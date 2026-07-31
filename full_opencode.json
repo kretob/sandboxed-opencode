@@ -7,9 +7,7 @@
       "npm": "@ai-sdk/google-vertex",
       "options": {
         "project": "{env:GOOGLE_CLOUD_PROJECT}",
-        "location": "eu",
-        "location": "eu",
-        "baseURL": "https://aiplatform.eu.rep.googleapis.com/v1/projects/{env:GOOGLE_CLOUD_PROJECT}/locations/eu/publishers/google"
+        "location": "europe-west2",
       },
       "whitelist": [
         "gemini-3.5-flash",
