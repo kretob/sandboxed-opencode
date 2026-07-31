@@ -5,6 +5,11 @@ description: Conventions and non-obvious details for writing Bats (Bash Automate
 
 # Bats Testing Conventions
 
+## Running `bats`
+
+Always first check, whether a `bats` directory exists that contains the binary as `bats/bin/bats`. 
+Most likely place to look first is under `project-root/test/bats`. If true, run as `./test/bats/bin/bats`
+
 ## Temp Directory Variables (scope matters)
 
 Bats auto-creates and auto-cleans these — never set them yourself:
