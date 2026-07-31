@@ -25,6 +25,11 @@ GENERAL_CHUNKS=(
   "available_tools_in_container.txt"
 )
 
+AGENT_CHUNKS=(
+  "build.txt"
+  "plan.txt"
+)
+
 for model_file in "$MODEL_DIR"/*.txt; do
   model_name_stem="$(basename "$model_file" .txt)"
 
