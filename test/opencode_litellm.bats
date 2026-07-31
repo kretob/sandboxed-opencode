@@ -2,7 +2,9 @@
 
 load 'test_helper/bats-support/load'
 load 'test_helper/bats-assert/load'
-load 'test_helper/mocks/mocks'
+load 'test_helper/mocks'
+load 'test_helper/env'
+load 'test_helper/common_assertions'
 
 # --- Setup / Teardown ---
 setup() {
@@ -11,8 +13,7 @@ setup() {
 
   # isolate HOME so the script's config dir handling never touches the
   # real ~/.config/opencode on the test-running machine
-  export HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME"
+  isolate_home
 
   export LITE_LLM_API_KEY="mock-api-key"
   export LITE_LLM_BASE_URL="mock-llm-base-url"
@@ -32,16 +33,11 @@ teardown() {
 }
 
 @test "passes through extra arguments to the docker command" {
-  run "$SCRIPT" foo --bar baz
-  assert_success
-  assert_output --partial "foo --bar baz"
+  assert_passes_through_extra_args "$SCRIPT"
 }
 
 @test "runs docker with expected image and runtime flags" {
-  run "$SCRIPT"
-  assert_success
-  assert_output --partial "--runtime=runsc"
-  assert_output --partial "opencode-local"
+  assert_docker_run_flags "$SCRIPT"
 }
 
 @test "passes LITE_LLM_API_KEY and LITE_LLM_BASE_URL through to the container" {
@@ -68,32 +64,20 @@ teardown() {
 
 # --- --dir / -d argument handling ---
 @test "fails when --dir is passed without a path argument" {
-  run "$SCRIPT" --dir
-  assert_failure
-  assert_output --partial "ERROR: --dir requires a path argument."
+  assert_dir_flag_requires_argument "$SCRIPT"
 }
 
 @test "mounts custom workspace directory when --dir is provided" {
-  local custom_dir="$BATS_TEST_TMPDIR/custom-workspace"
-  mkdir -p "$custom_dir"
-
-  run "$SCRIPT" --dir "$custom_dir"
-  assert_success
-  assert_output --partial "-v $custom_dir:/workspace"
+  assert_custom_workspace_mounted "$SCRIPT"
 }
 
 # --- Config directory handling ---
 @test "creates opencode config directory if missing" {
-  # $HOME/.config/opencode does not exist yet in the isolated test HOME
-  run "$SCRIPT"
-  assert_success
-  assert [ -d "$HOME/.config/opencode" ]
+  assert_creates_opencode_config_dir "$SCRIPT"
 }
 
 @test "warns when opencode.json is missing" {
-  run "$SCRIPT"
-  assert_success
-  assert_output --partial "WARNING: No opencode.json found."
+  assert_warns_when_opencode_json_missing "$SCRIPT"
 }
 
 @test "does not warn when opencode.json exists" {
