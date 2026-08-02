@@ -2,9 +2,9 @@
 description: With custom system prompt
 mode: primary
 model: lite-llm/gpt-5.6-terra
-permission:
-  edit: deny
 color: "#00AD73"
+permission:
+  edit: ask
 ---
 
 # Role

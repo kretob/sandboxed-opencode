@@ -19,7 +19,7 @@ description: With custom system prompt
 mode: primary
 model: <model>
 permission:
-  edit: deny
+  edit: <edit_permission>
 ---
 EOF
 )
@@ -31,8 +31,14 @@ for prompt_file in "$PROMPTS_DIR"/*.txt; do
 
   output_file="$SCRIPT_DIR/$agent_name.md"
 
+  case "$base" in
+    plan*) edit_permission="deny" ;;
+    build*) edit_permission="ask" ;;
+    *) edit_permission="deny" ;;
+  esac
+
   {
-    echo "$AGENT_HEADER"
+    echo "${AGENT_HEADER/<edit_permission>/$edit_permission}"
     echo
     cat "$prompt_file"
   } > "$output_file"

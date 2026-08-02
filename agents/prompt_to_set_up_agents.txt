@@ -12,7 +12,7 @@ Only edit the `model:` line in each file's front-matter; leave the rest of the f
 
 # Add fitting colors to agents
 
-Add the line `color: <hex-color-code>` to each agent front-matter. Use the following color mappings:
+Add the line `color: "<hex-color-code>"` to each agent front-matter. Use the following color mappings:
 - Gemini -> #6E66FF
 - GLM / default -> #FF4792
 - Claude -> #FFA44F

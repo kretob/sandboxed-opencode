@@ -2,9 +2,9 @@
 description: With custom system prompt
 mode: primary
 model: lite-llm/claude-sonnet-5
-permission:
-  edit: deny
 color: "#FFA44F"
+permission:
+  edit: ask
 ---
 
 # Role
