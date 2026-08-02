@@ -7,7 +7,7 @@ This repository provides scripts to run [OpenCode](https://opencode.ai) securely
 ### 1. Install Docker & gVisor
 Run the setup script to install Docker, install the gVisor runtime (`runsc`), register it, and reload Docker:
 ```bash
-./setup_gvisor.sh
+./scripts/setup_gvisor.sh
 ```
 
 ### 2. Build the Docker Image & Install CLI Wrapper
@@ -20,10 +20,14 @@ sudo docker build --no-cache -t opencode-local .
 *Note: If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper scripts (`opencode_google_vertex.sh` or `opencode_litellm.sh`).*
 
 #### B. Install the CLI Wrapper
-Copy your chosen wrapper script (e.g., `opencode_litellm.sh`) to your `~/bin/` directory and make it executable:
+Copy your chosen wrapper script (`opencode_google_vertex.sh` or `opencode_litellm.sh`) to your `~/bin/` directory as `opencode` and make it executable:
 ```bash
 mkdir -p ~/bin
+# For Google Vertex AI:
+cp opencode_google_vertex.sh ~/bin/opencode
+# OR for LiteLLM:
 cp opencode_litellm.sh ~/bin/opencode
+
 chmod +x ~/bin/opencode
 ```
 
@@ -42,7 +46,7 @@ Place your configuration file at the directory set by `OPENCODE_CONFIG` (default
 ## Running OpenCode
 
 ### Option A: Using Google Vertex AI
-Ensure you have authenticated and configured your environment variables:
+If you installed `opencode_google_vertex.sh` as your `opencode` wrapper, ensure you have authenticated and configured your environment variables:
 ```bash
 gcloud auth application-default login
 
@@ -53,12 +57,24 @@ opencode [-d /path/to/workspace] [arguments...]
 ```
 
 ### Option B: Using LiteLLM
-Configure your LiteLLM environment variables and run the LiteLLM-specific wrapper:
+If you installed `opencode_litellm.sh` as your `opencode` wrapper, configure your LiteLLM environment variables and run:
 ```bash
 export LITE_LLM_BASE_URL="https://your-litellm-endpoint"
 export LITE_LLM_API_KEY="your-api-key"
 
-./opencode_litellm.sh [-d /path/to/workspace] [arguments...]
+opencode [-d /path/to/workspace] [arguments...]
+```
+*Note: You can also run either wrapper script directly from the repository root (e.g., `./opencode_google_vertex.sh` or `./opencode_litellm.sh`) without installing them first.*
+
+---
+
+## Updating LiteLLM Model Parameters
+
+For LiteLLM setups, you can use the helper script to fetch the latest cost and limit information directly from your LiteLLM proxy and update your local config (`opencode.json`):
+
+```bash
+export LITE_LLM_MODEL_INFO="your-bearer-token"
+./scripts/update_litellm_models_info.sh [-c /path/to/opencode.json]
 ```
 
 ---
