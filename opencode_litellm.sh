@@ -9,7 +9,7 @@ set -euo pipefail
 # ── Config ────────────────────────────────────────────────────────────────────
 IMAGE="opencode-local"
 RUNTIME="runsc"
-OPENCODE_CONFIG="$HOME/.config/opencode"
+OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
 WORKSPACE_DIR="$(pwd)"
 CONTAINER_HOME_DIR="/home/opencodeuser"
 

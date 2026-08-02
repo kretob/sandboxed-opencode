@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ################################# Google Vertex ################################
-# opencode.sh — Run OpenCode in a gVisor-sandboxed Docker container
-# Usage: ./opencode.sh [-d mounted-dir] [opencode arguments...]
+# opencode_google_vertex.sh — Run OpenCode in a gVisor-sandboxed Docker container
+# Usage: ./opencode_google_vertex.sh [-d mounted-dir] [opencode arguments...]
 # Place this script in your PATH (e.g. ~/bin/opencode) for global access.
 
 set -euo pipefail
@@ -10,7 +10,7 @@ set -euo pipefail
 IMAGE="opencode-local"
 RUNTIME="runsc"
 GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
-OPENCODE_CONFIG="$HOME/.config/opencode"
+OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
 WORKSPACE_DIR="$(pwd)"
 CONTAINER_HOME_DIR="/home/opencodeuser"
 
