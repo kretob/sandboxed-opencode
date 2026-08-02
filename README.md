@@ -79,3 +79,19 @@ export LITE_LLM_API_KEY="your-api-key"
 
 ./opencode_litellm.sh [-d /path/to/workspace] [arguments...]
 ```
+
+---
+
+## Running Tests
+
+The CLI wrappers can be tested using the [BATS (Bash Automated Testing System)](https://github.com/bats-core/bats-core) submodules included in this repository.
+
+First, ensure git submodules are initialized and updated:
+```bash
+git submodule update --init --recursive
+```
+
+To run the test suite using the shipped BATS binary, execute:
+```bash
+./test/bats/bin/bats test/
+```

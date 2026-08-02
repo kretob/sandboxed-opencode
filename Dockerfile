@@ -1,6 +1,6 @@
 FROM ubuntu:24.04
 
-ARG OPENCODE_VERSION=1.18.9
+ARG OPENCODE_VERSION=1.18.11
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -14,7 +14,8 @@ RUN apt-get update && \
       unzip \
       sqlite3 \
       file \
-      less && \
+      less \
+      shellcheck && \
     rm -rf /var/lib/apt/lists/*
 
 # Non-root user — NO sudo granted
