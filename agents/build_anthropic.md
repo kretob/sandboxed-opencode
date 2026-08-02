@@ -2,7 +2,7 @@
 description: With custom system prompt
 mode: primary
 model: lite-llm/claude-sonnet-5
-color: #FFA44F
+color: "#FFA44F"
 permission:
   edit: ask
 ---

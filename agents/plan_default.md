@@ -2,7 +2,7 @@
 description: With custom system prompt
 mode: primary
 model: lite-llm/zai.glm-5
-color: #FF4792
+color: "#FF4792"
 permission:
   edit: deny
 ---
