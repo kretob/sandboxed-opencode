@@ -1,14 +1,22 @@
 # Sandboxed OpenCode
 
-This repository provides scripts to run [OpenCode](https://opencode.ai) securely inside a gVisor-sandboxed Docker container. This setup isolates OpenCode from your host machine while granting it controlled access to your working directory.
+This repository provides scripts to run [OpenCode](https://opencode.ai) securely inside a sandboxed Docker container. This setup isolates OpenCode from your host machine while granting it controlled access to your working directory. Two sandbox runtimes are supported: [gVisor](https://gvisor.dev) (`runsc`, the default) and [Kata Containers](https://katacontainers.io) (`kata`).
 
 ## Prerequisite Setup
 
-### 1. Install Docker & gVisor
-Run the setup script to install Docker, install the gVisor runtime (`runsc`), register it, and reload Docker:
+### 1. Install Docker & a Sandbox Runtime
+Run the setup script to install Docker and one or both sandbox runtimes. Pass `--gvisor`, `--kata`, or both:
 ```bash
-./scripts/setup_gvisor.sh
+./scripts/setup_sandbox.sh [--gvisor] [--kata]
 ```
+If neither flag is passed, the script only installs Docker and warns that no sandbox runtime was configured (Docker's default, unsandboxed `runc` runtime would then apply).
+
+To pin a specific version instead of installing the latest release, set `GVISOR_VERSION` and/or `KATA_VERSION` before running the script:
+```bash
+GVISOR_VERSION=20240101 KATA_VERSION=4.0.0 ./scripts/setup_sandbox.sh --gvisor --kata
+```
+
+**Note:** Kata Containers require hardware virtualization support (KVM). The setup script checks for `/dev/kvm` and prints a warning (not a hard failure) if it's missing — Kata will not function correctly without it. See the [Kata prerequisites docs](https://kata-containers.github.io/kata-containers/prerequisites/) for details.
 
 ### 2. Build the Docker Image & Install CLI Wrapper
 
@@ -17,7 +25,7 @@ Build the local `opencode-local` image:
 ```bash
 sudo docker build --no-cache -t opencode-local .
 ```
-*Note: If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper scripts (`opencode_google_vertex.sh` or `opencode_litellm.sh`).*
+**Note:** If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper scripts (`opencode_google_vertex.sh` or `opencode_litellm.sh`).
 
 #### B. Install the CLI Wrapper
 Copy your chosen wrapper script (`opencode_google_vertex.sh` or `opencode_litellm.sh`) to your `~/bin/` directory as `opencode` and make it executable:
@@ -40,6 +48,15 @@ source ~/.bashrc
 
 ### 3. Configuration
 Place your configuration file at the directory set by `OPENCODE_CONFIG` (default: `$HOME/.config/opencode`) at the beginning of the `opencode_*.sh` scripts. You can use the `opencode.json`s provided at [opencode-configs](https://codeberg.org/kretob/opencode-configs) as a starting template. Other configurations like `skills/` can be placed there, too.
+
+### 4. Selecting the Sandbox Runtime
+By default, the wrapper scripts run the container with the gVisor runtime (`runsc`). To use Kata Containers instead, set `OPENCODE_CONTAINER_RUNTIME=kata` before invoking `opencode`:
+```bash
+export OPENCODE_CONTAINER_RUNTIME="kata"
+
+opencode [-d /path/to/workspace] [arguments...]
+```
+Make sure you installed the corresponding runtime first via `./scripts/setup_sandbox.sh` (see above).
 
 ---
 
