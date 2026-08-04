@@ -8,7 +8,7 @@ set -euo pipefail
 
 # ── Config ────────────────────────────────────────────────────────────────────
 IMAGE="opencode-local"
-RUNTIME="runsc"
+RUNTIME="${OPENCODE_CONTAINER_RUNTIME:-runsc}"
 GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
 WORKSPACE_DIR="$(pwd)"
