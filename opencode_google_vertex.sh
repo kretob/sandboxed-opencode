@@ -81,6 +81,8 @@ exec sudo docker run --rm -it \
   --memory="4g" \
   --memory-reservation="2g" \
   --memory-swap="4g" \
+  --security-opt=no-new-privileges \
+  --cap-drop=ALL \
   -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
   -v "$GCP_ADC:/gcp/adc.json:ro" \
