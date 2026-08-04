@@ -20,6 +20,17 @@ assert_docker_run_flags() {
   assert_output --partial "opencode-local"
 }
 
+assert_uses_custom_container_runtime() {
+  local script="$1"
+  export OPENCODE_CONTAINER_RUNTIME="kata"
+
+  run "$script"
+  assert_success
+  assert_output --partial "--runtime=kata"
+
+  unset OPENCODE_CONTAINER_RUNTIME
+}
+
 # --- --dir / -d argument handling ---
 assert_dir_flag_requires_argument() {
   local script="$1"

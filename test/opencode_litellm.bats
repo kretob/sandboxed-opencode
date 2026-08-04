@@ -38,6 +38,10 @@ teardown() {
   assert_docker_run_flags "$SCRIPT"
 }
 
+@test "uses custom runtime when OPENCODE_CONTAINER_RUNTIME is set" {
+  assert_uses_custom_container_runtime "$SCRIPT"
+}
+
 @test "passes LITE_LLM_API_KEY and LITE_LLM_BASE_URL through to the container" {
   run "$SCRIPT"
   assert_success
