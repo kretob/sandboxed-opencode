@@ -5,6 +5,7 @@ load 'test_helper/bats-assert/load'
 load 'test_helper/mocks'
 load 'test_helper/env'
 load 'test_helper/common_assertions'
+load 'test_helper/litellm_assertions'
 
 # --- Setup / Teardown ---
 setup() {
@@ -42,11 +43,58 @@ teardown() {
   assert_uses_custom_container_runtime "$SCRIPT"
 }
 
-@test "passes LITE_LLM_API_KEY and LITE_LLM_BASE_URL through to the container" {
+@test "passes LITE_LLM_BASE_URL through to the container" {
   run "$SCRIPT"
   assert_success
-  assert_output --partial "LITE_LLM_API_KEY=mock-api-key"
   assert_output --partial "LITE_LLM_BASE_URL=mock-llm-base-url"
+}
+
+# --- API key injection (secrets-file mechanism) ---
+@test "does not pass LITE_LLM_API_KEY through as a docker -e flag" {
+  run "$SCRIPT"
+  assert_success
+  refute_output --partial "LITE_LLM_API_KEY=mock-api-key"
+}
+
+@test "mounts the generated secrets file read-only into the container" {
+  run "$SCRIPT"
+  assert_success
+  assert_output --partial ":/home/opencodeuser/.secrets/litellm-key:ro"
+}
+
+@test "writes the LITE_LLM_API_KEY value into the mounted secrets file" {
+  run "$SCRIPT"
+  assert_success
+  keyfile="$(get_secrets_keyfile)"
+  assert_equal "$(cat "$keyfile")" "mock-api-key"
+}
+
+@test "restricts the secrets file permissions to 600" {
+  run "$SCRIPT"
+  assert_success
+  keyfile="$(get_secrets_keyfile)"
+  assert_equal "$(stat -c '%a' "$keyfile")" "600"
+}
+
+@test "uses API_KEY_CMD output instead of LITE_LLM_API_KEY when both are set" {
+  export API_KEY_CMD='printf %s cmd-provided-key'
+
+  run "$SCRIPT"
+  assert_success
+  keyfile="$(get_secrets_keyfile)"
+  assert_equal "$(cat "$keyfile")" "cmd-provided-key"
+
+  unset API_KEY_CMD
+}
+
+@test "does not leak the API_KEY_CMD-provided key via a docker -e flag" {
+  export API_KEY_CMD='printf %s cmd-provided-key'
+
+  run "$SCRIPT"
+  assert_success
+  refute_output --partial "cmd-provided-key"
+
+  unset API_KEY_CMD
 }
 
 # --- Environment variable validation ---
