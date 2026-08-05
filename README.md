@@ -60,6 +60,19 @@ opencode [-d /path/to/workspace] [arguments...]
 ```
 Make sure you installed the corresponding runtime first via `./scripts/setup_sandbox.sh` (see above).
 
+### 5. Container User (UID/GID)
+The container runs as the non-root `opencodeuser` baked into the image at a fixed **UID/GID `1000:1000`** (set via the `OPENCODE_UID`/`OPENCODE_GID` build args). The wrapper scripts pass this same UID/GID via `--user` so that the container `$HOME` is owned by the runtime user.
+
+As a result, files the agent creates in the mounted workspace are owned by UID `1000` on the host. If your host user is not UID `1000`, either run `chown` afterwards or rebuild the image with matching build args and override at runtime:
+```bash
+sudo docker build --no-cache \
+  --build-arg OPENCODE_UID=1001 --build-arg OPENCODE_GID=1001 \
+  -t opencode-local .
+
+export OPENCODE_CONTAINER_UID=1001
+export OPENCODE_CONTAINER_GID=1001
+```
+
 ---
 
 ## Running OpenCode
