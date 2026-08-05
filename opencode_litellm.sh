@@ -56,6 +56,7 @@ exec sudo docker run --rm -it \
   --memory-swap="4g" \
   --security-opt=no-new-privileges \
   --cap-drop=ALL \
+  --pids-limit=256 \
   -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
   -e "HOME=$CONTAINER_HOME_DIR" \
