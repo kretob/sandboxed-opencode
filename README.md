@@ -2,6 +2,8 @@
 
 This repository provides scripts to run [OpenCode](https://opencode.ai) securely inside a sandboxed Docker container. This setup isolates OpenCode from your host machine while granting it controlled access to your working directory. Two sandbox runtimes are supported: [gVisor](https://gvisor.dev) (`runsc`, the default) and [Kata Containers](https://katacontainers.io) (`kata`).
 
+---
+
 ## Prerequisite Setup
 
 ### 1. Install Docker & a Sandbox Runtime
@@ -74,13 +76,38 @@ opencode [-d /path/to/workspace] [arguments...]
 ```
 
 ### Option B: Using LiteLLM
-If you installed `opencode_litellm.sh` as your `opencode` wrapper, configure your LiteLLM environment variables and run:
+
+If you installed `opencode_litellm.sh` as your `opencode` wrapper, set the endpoint URL and an API key, then run:
+
 ```bash
 export LITE_LLM_BASE_URL="https://your-litellm-endpoint"
-export LITE_LLM_API_KEY="your-api-key"
+```
 
+**Recommended:** `API_KEY_CMD` — a command that prints your API key to stdout:
+
+```bash
+export API_KEY_CMD='pass show lightllm/api-key'      # pass
+export API_KEY_CMD='op read op://vault/item/api-key'  # 1Password CLI
+export API_KEY_CMD='vault kv get -field=key secret/litellm'  # Vault
+export API_KEY_CMD='cat /home/you/.secrets/litellm-key'      # plain file
+```
+
+> If your command needs quoting or spaces in an argument, wrap it in a script and point `API_KEY_CMD` at that script's path instead.
+
+**Alternative:** `LITE_LLM_API_KEY` — set the key directly:
+
+```bash
+export LITE_LLM_API_KEY="your-api-key"
+```
+
+Then run:
+
+```bash
 opencode [-d /path/to/workspace] [arguments...]
 ```
+
+One of `API_KEY_CMD` or `LITE_LLM_API_KEY` must be set.
+
 *Note: You can also run either wrapper script directly from the repository root (e.g., `./opencode_google_vertex.sh` or `./opencode_litellm.sh`) without installing them first.*
 
 ---

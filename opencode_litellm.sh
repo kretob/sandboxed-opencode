@@ -46,6 +46,20 @@ if [[ ! -f "$OPENCODE_CONFIG/opencode.json" ]]; then
   echo "WARNING: No opencode.json found. Create $OPENCODE_CONFIG/opencode.json"
 fi
 
+# ── API key injection ──────────────────────────────────────────────────────────
+if [[ -z "${API_KEY_CMD:-}" ]]; then
+  api_key_cmd_array=(printf '%s' "${LITE_LLM_API_KEY:?Set LITE_LLM_API_KEY or API_KEY_CMD}")
+else
+  # shellcheck disable=SC2206
+  api_key_cmd_array=(${API_KEY_CMD})
+fi
+
+KEY_TMPFILE=$(mktemp -p /dev/shm opencode-key.XXXXXX)
+chmod 600 "$KEY_TMPFILE"
+trap 'shred -u "$KEY_TMPFILE" 2>/dev/null; rm -f "$KEY_TMPFILE"' EXIT
+
+"${api_key_cmd_array[@]}" > "$KEY_TMPFILE"
+
 # ── Run ───────────────────────────────────────────────────────────────────────
 exec sudo docker run --rm -it \
   --runtime="$RUNTIME" \
@@ -59,8 +73,8 @@ exec sudo docker run --rm -it \
   --pids-limit=256 \
   -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
+  -v "$KEY_TMPFILE:$CONTAINER_HOME_DIR/.secrets/litellm-key:ro" \
   -e "HOME=$CONTAINER_HOME_DIR" \
   -e "OPENCODE_CONFIG_ROOT=$CONTAINER_HOME_DIR/.config/opencode" \
-  -e "LITE_LLM_API_KEY=$LITE_LLM_API_KEY" \
   -e "LITE_LLM_BASE_URL=$LITE_LLM_BASE_URL" \
   "$IMAGE" "${PASSTHROUGH_ARGS[@]}"
