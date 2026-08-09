@@ -43,6 +43,10 @@ teardown() {
   assert_docker_run_flags "$SCRIPT"
 }
 
+@test "uses custom runtime when OPENCODE_CONTAINER_RUNTIME is set" {
+  assert_uses_custom_container_runtime "$SCRIPT"
+}
+
 @test "mounts GCP credentials and passes project/location through to the container" {
   run "$SCRIPT"
   assert_success

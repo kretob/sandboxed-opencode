@@ -8,11 +8,17 @@ set -euo pipefail
 
 # ── Config ────────────────────────────────────────────────────────────────────
 IMAGE="opencode-local"
-RUNTIME="runsc"
+RUNTIME="${OPENCODE_CONTAINER_RUNTIME:-runsc}"
 GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
 WORKSPACE_DIR="$(pwd)"
 CONTAINER_HOME_DIR="/home/opencodeuser"
+# UID/GID the container runs as. Must match the baked-in `opencodeuser` in the
+# Dockerfile (default 1000:1000) so the container HOME is owned by the runtime
+# user — no world-writable (0777) home dir is required. Override only if you
+# rebuilt the image with different OPENCODE_UID/OPENCODE_GID build args.
+CONTAINER_UID="${OPENCODE_CONTAINER_UID:-1000}"
+CONTAINER_GID="${OPENCODE_CONTAINER_GID:-1000}"
 
 # ── Parse optional --dir / -d argument ───────────────────────────────────────
 PASSTHROUGH_ARGS=()
@@ -76,11 +82,14 @@ fi
 # ── Run ───────────────────────────────────────────────────────────────────────
 exec sudo docker run --rm -it \
   --runtime="$RUNTIME" \
-  --user "$(id -u):$(id -g)" \
+  --user "$CONTAINER_UID:$CONTAINER_GID" \
   --cpus="2.0" \
   --memory="4g" \
   --memory-reservation="2g" \
   --memory-swap="4g" \
+  --security-opt=no-new-privileges \
+  --cap-drop=ALL \
+  --pids-limit=256 \
   -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
   -v "$GCP_ADC:/gcp/adc.json:ro" \

@@ -8,10 +8,12 @@ set -euo pipefail
 
 # ── Config ────────────────────────────────────────────────────────────────────
 IMAGE="opencode-local"
-RUNTIME="runsc"
+RUNTIME="${OPENCODE_CONTAINER_RUNTIME:-runsc}"
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
 WORKSPACE_DIR="$(pwd)"
 CONTAINER_HOME_DIR="/home/opencodeuser"
+CONTAINER_UID="${OPENCODE_CONTAINER_UID:-1000}"
+CONTAINER_GID="${OPENCODE_CONTAINER_GID:-1000}"
 
 # ── Parse optional --dir / -d argument ───────────────────────────────────────
 PASSTHROUGH_ARGS=()
@@ -35,10 +37,6 @@ if [[ -z "${LITE_LLM_BASE_URL:-}" ]]; then
   exit 1
 fi
 
-if [[ -z "${LITE_LLM_API_KEY:-}" ]]; then
-  echo "ERROR: 'LITE_LLM_API_KEY' is not set."
-  exit 1
-fi
 
 # ── Ensure config dir + opencode.json exist ───────────────────────────────────
 mkdir -p "$OPENCODE_CONFIG"
@@ -46,18 +44,35 @@ if [[ ! -f "$OPENCODE_CONFIG/opencode.json" ]]; then
   echo "WARNING: No opencode.json found. Create $OPENCODE_CONFIG/opencode.json"
 fi
 
+# ── API key injection ──────────────────────────────────────────────────────────
+if [[ -z "${API_KEY_CMD:-}" ]]; then
+  api_key_cmd_array=(printf '%s' "${LITE_LLM_API_KEY:?ERROR: Set ENV \'LITE_LLM_API_KEY\' or \'API_KEY_CMD\' to inject api-key}")
+else
+  # shellcheck disable=SC2206
+  api_key_cmd_array=(${API_KEY_CMD})
+fi
+
+KEY_TMPFILE=$(mktemp -p /dev/shm opencode-key.XXXXXX)
+chmod 600 "$KEY_TMPFILE"
+trap 'shred -u "$KEY_TMPFILE" 2>/dev/null; rm -f "$KEY_TMPFILE"' EXIT
+
+"${api_key_cmd_array[@]}" > "$KEY_TMPFILE"
+
 # ── Run ───────────────────────────────────────────────────────────────────────
 exec sudo docker run --rm -it \
   --runtime="$RUNTIME" \
-  --user "$(id -u):$(id -g)" \
+  --user "$CONTAINER_UID:$CONTAINER_GID" \
   --cpus="2.0" \
   --memory="4g" \
   --memory-reservation="2g" \
   --memory-swap="4g" \
+  --security-opt=no-new-privileges \
+  --cap-drop=ALL \
+  --pids-limit=256 \
   -v "$WORKSPACE_DIR:/workspace" \
   -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro" \
+  -v "$KEY_TMPFILE:$CONTAINER_HOME_DIR/.secrets/litellm-key:ro" \
   -e "HOME=$CONTAINER_HOME_DIR" \
   -e "OPENCODE_CONFIG_ROOT=$CONTAINER_HOME_DIR/.config/opencode" \
-  -e "LITE_LLM_API_KEY=$LITE_LLM_API_KEY" \
   -e "LITE_LLM_BASE_URL=$LITE_LLM_BASE_URL" \
   "$IMAGE" "${PASSTHROUGH_ARGS[@]}"
