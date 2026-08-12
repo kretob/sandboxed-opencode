@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-#################################### LiteLLM ###################################
-# opencode_litellm.sh — Run OpenCode in a gVisor-sandboxed Docker container
-# Usage: ./opencode_litellm.sh [-d mounted-dir] [opencode arguments...]
+#################################### opencode.sh ################################
+# opencode.sh — Run OpenCode in a gVisor-sandboxed Docker container
+# Usage: ./opencode.sh [-d mounted-dir] [--runtime runtime] [--provider litellm|gcp]
+#                       [--config-dir dir] [--uid uid] [--gid gid] [opencode arguments...]
 # Place this script in your PATH (e.g. ~/bin/opencode) for global access.
 
 set -euo pipefail
@@ -17,11 +18,11 @@ CONTAINER_HOME_DIR="/home/opencodeuser"
 RUNTIME="${OPENCODE_CONTAINER_RUNTIME:-runsc}"
 PROVIDER_TYPE="${OPENCODE_PROVIDER_TYPE:-litellm}"
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
-WORKSPACE_DIR="$(pwd)"
+WORKSPACE_DIR="${OPENCODE_WORKSPACE_DIR:-$(pwd)}"
 CONTAINER_UID="${OPENCODE_CONTAINER_UID:-1000}"
 CONTAINER_GID="${OPENCODE_CONTAINER_GID:-1000}"
 
-parse_script_args
+parse_script_args "$@"
 
 # ── Define volumes and envs ───────────────────────────────────────────────────
 volumes=(-v "$WORKSPACE_DIR:/workspace" -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro")

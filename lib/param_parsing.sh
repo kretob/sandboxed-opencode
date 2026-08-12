@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 
-# ── Parse optional --dir / -d argument ────────────────────────────────────────
+# ── Parse script flags (--dir, --runtime, --provider, --config-dir, --uid, --gid) ─
 parse_script_args() {
     PASSTHROUGH_ARGS=()
     while [[ $# -gt 0 ]]; do
@@ -10,6 +10,40 @@ parse_script_args() {
         [[ -z "${2:-}" ]] && { echo "ERROR: --dir requires a path argument."; exit 1; }
         WORKSPACE_DIR="$(realpath "$2")"
         export WORKSPACE_DIR
+        shift 2
+        ;;
+        --runtime)
+        [[ -z "${2:-}" ]] && { echo "ERROR: --runtime requires an argument."; exit 1; }
+        RUNTIME="$2"
+        export RUNTIME
+        shift 2
+        ;;
+        --provider)
+        [[ -z "${2:-}" ]] && { echo "ERROR: --provider requires an argument."; exit 1; }
+        case "$2" in
+            litellm|gcp) ;;
+            *) echo "ERROR: --provider must be one of: litellm, gcp."; exit 1 ;;
+        esac
+        PROVIDER_TYPE="$2"
+        export PROVIDER_TYPE
+        shift 2
+        ;;
+        --config-dir)
+        [[ -z "${2:-}" ]] && { echo "ERROR: --config-dir requires a path argument."; exit 1; }
+        OPENCODE_CONFIG="$(realpath "$2")"
+        export OPENCODE_CONFIG
+        shift 2
+        ;;
+        --uid)
+        [[ -z "${2:-}" ]] && { echo "ERROR: --uid requires an argument."; exit 1; }
+        CONTAINER_UID="$2"
+        export CONTAINER_UID
+        shift 2
+        ;;
+        --gid)
+        [[ -z "${2:-}" ]] && { echo "ERROR: --gid requires an argument."; exit 1; }
+        CONTAINER_GID="$2"
+        export CONTAINER_GID
         shift 2
         ;;
         *)
