@@ -33,6 +33,7 @@ if [[ "$PROVIDER_TYPE" == "litellm" ]]; then
   volumes+=(-v "$KEY_TMPFILE:$CONTAINER_HOME_DIR/.secrets/litellm-key:ro")
   envs+=(-e "LITE_LLM_BASE_URL=$LITE_LLM_BASE_URL")
 elif [[ "$PROVIDER_TYPE" == "gcp" ]]; then
+  GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
   validate_gcp_params
   volumes+=(-v "$GCP_ADC:/gcp/adc.json:ro")
   envs+=(
