@@ -27,18 +27,14 @@ Build the local `opencode-local` image:
 ```bash
 sudo docker build --no-cache -t opencode-local .
 ```
-**Note:** If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper scripts (`opencode_google_vertex.sh` or `opencode_litellm.sh`).
+**Note:** If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper script `opencode.sh`.
 
 #### B. Install the CLI Wrapper
-Copy your chosen wrapper script (`opencode_google_vertex.sh` or `opencode_litellm.sh`) to your `~/bin/` directory as `opencode` and make it executable:
+Create a symlink to the wrapper script `opencode.sh` in your `~/bin/` directory (or another directory in your `PATH`) as `opencode`. Make sure the script in the repository is executable:
 ```bash
+chmod +x opencode.sh
 mkdir -p ~/bin
-# For Google Vertex AI:
-cp opencode_google_vertex.sh ~/bin/opencode
-# OR for LiteLLM:
-cp opencode_litellm.sh ~/bin/opencode
-
-chmod +x ~/bin/opencode
+ln -sf "$(pwd)/opencode.sh" ~/bin/opencode
 ```
 
 #### C. Ensure `~/bin` is in your PATH
@@ -49,48 +45,30 @@ source ~/.bashrc
 ```
 
 ### 3. Configuration
-Place your configuration file at the directory set by `OPENCODE_CONFIG` (default: `$HOME/.config/opencode`) at the beginning of the `opencode_*.sh` scripts. You can use the `opencode.json`s provided at [opencode-configs](https://codeberg.org/kretob/opencode-configs) as a starting template. Other configurations like `skills/` can be placed there, too.
+Place your configuration file at the directory set by `OPENCODE_CONFIG` (default: `$HOME/.config/opencode`). You can use the `opencode.json`s provided at [opencode-configs](https://codeberg.org/kretob/opencode-configs) as a starting template. Other configurations like `skills/` can be placed there, too.
 
 ### 4. Selecting the Sandbox Runtime
-By default, the wrapper scripts run the container with the gVisor runtime (`runsc`). To use Kata Containers instead, set `OPENCODE_CONTAINER_RUNTIME=kata` before invoking `opencode`:
-```bash
-export OPENCODE_CONTAINER_RUNTIME="kata"
-
-opencode [-d /path/to/workspace] [arguments...]
-```
-Make sure you installed the corresponding runtime first via `./scripts/setup_sandbox.sh` (see above).
+By default, the wrapper script runs the container with the gVisor runtime (`runsc`). To use Kata Containers instead, pass the `--runtime kata` flag or set the `OPENCODE_CONTAINER_RUNTIME=kata` environment variable.
 
 ### 5. Container User (UID/GID)
-The container runs as the non-root `opencodeuser` baked into the image at a fixed **UID/GID `1000:1000`** (set via the `OPENCODE_UID`/`OPENCODE_GID` build args). The wrapper scripts pass this same UID/GID via `--user` so that the container `$HOME` is owned by the runtime user.
+The container runs as the non-root `opencodeuser` baked into the image at a fixed **UID/GID `1000:1000`** (set via the `OPENCODE_UID`/`OPENCODE_GID` build args). The wrapper script passes this same UID/GID via `--user` so that the container `$HOME` is owned by the runtime user.
 
-As a result, files the agent creates in the mounted workspace are owned by UID `1000` on the host. If your host user is not UID `1000`, either run `chown` afterwards or rebuild the image with matching build args and override at runtime:
+To override this, you can rebuild the image with matching build args, or pass custom values at runtime via `--uid`/`--gid` flags or `OPENCODE_CONTAINER_UID`/`OPENCODE_CONTAINER_GID` environment variables:
 ```bash
 sudo docker build --no-cache \
   --build-arg OPENCODE_UID=1001 --build-arg OPENCODE_GID=1001 \
   -t opencode-local .
-
-export OPENCODE_CONTAINER_UID=1001
-export OPENCODE_CONTAINER_GID=1001
 ```
 
 ---
 
 ## Running OpenCode
 
-### Option A: Using Google Vertex AI
-If you installed `opencode_google_vertex.sh` as your `opencode` wrapper, ensure you have authenticated and configured your environment variables:
-```bash
-gcloud auth application-default login
+`opencode` supports two providers: `litellm` (the default) and `gcp` (Google Vertex AI). You can select the provider using the `--provider` flag or the `OPENCODE_PROVIDER_TYPE` environment variable.
 
-export GOOGLE_CLOUD_PROJECT="your-project-id"
-export GOOGLE_VERTEX_LOCATION="europe-west1" # or define it inside opencode.json
+### Option A: Using LiteLLM (Default)
 
-opencode [-d /path/to/workspace] [arguments...]
-```
-
-### Option B: Using LiteLLM
-
-If you installed `opencode_litellm.sh` as your `opencode` wrapper, set the endpoint URL and an API key, then run:
+Set the endpoint URL and an API key, then run:
 
 ```bash
 export LITE_LLM_BASE_URL="https://your-litellm-endpoint"
@@ -121,7 +99,39 @@ opencode [-d /path/to/workspace] [arguments...]
 
 One of `API_KEY_CMD` or `LITE_LLM_API_KEY` must be set.
 
-*Note: You can also run either wrapper script directly from the repository root (e.g., `./opencode_google_vertex.sh` or `./opencode_litellm.sh`) without installing them first.*
+---
+
+### Option B: Using Google Vertex AI
+
+Ensure you have authenticated, pass the `--provider gcp` flag, and configure your environment variables:
+
+```bash
+gcloud auth application-default login
+
+export GOOGLE_CLOUD_PROJECT="your-project-id"
+export GOOGLE_VERTEX_LOCATION="europe-west1" # or define it inside opencode.json
+
+opencode --provider gcp [-d /path/to/workspace] [arguments...]
+```
+
+*Note: You can also run the wrapper script directly from the repository root (e.g., `./opencode.sh`) without installing it first.*
+
+---
+
+## Command-Line Arguments and Environment Variables
+
+`opencode.sh` supports the following flags and corresponding environment variables:
+
+| Flag | Environment Variable | Default | Description |
+|---|---|---|---|
+| `-d`, `--dir` | `OPENCODE_WORKSPACE_DIR` | `$(pwd)` | Host workspace directory mounted to `/workspace`. |
+| `--provider` | `OPENCODE_PROVIDER_TYPE` | `litellm` | AI provider to use (`litellm` or `gcp`). |
+| `--runtime` | `OPENCODE_CONTAINER_RUNTIME` | `runsc` | Sandbox runtime (e.g. `runsc`, `kata`). |
+| `--config-dir` | `OPENCODE_CONFIG` | `$HOME/.config/opencode` | Host config directory mounted to the container's config path. |
+| `--uid` | `OPENCODE_CONTAINER_UID` | `1000` | User ID inside the container. |
+| `--gid` | `OPENCODE_CONTAINER_GID` | `1000` | Group ID inside the container. |
+
+All other arguments are passed through directly to the OpenCode engine in the container.
 
 ---
 
@@ -138,7 +148,7 @@ export LITE_LLM_MODEL_INFO="your-bearer-token"
 
 ## Running Tests
 
-The CLI wrappers can be tested using the [BATS (Bash Automated Testing System)](https://github.com/bats-core/bats-core) submodules included in this repository.
+The CLI wrapper can be tested using the [BATS (Bash Automated Testing System)](https://github.com/bats-core/bats-core) submodules included in this repository.
 
 First, ensure git submodules are initialized and updated:
 ```bash
