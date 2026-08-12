@@ -6,16 +6,18 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/param_parsing.sh"
+# ── Resolve repo root (handles symlinked install, e.g. ~/bin/opencode) ───────
+REPO_ROOT="$(dirname "$(readlink -f "$0")")"
+source "$REPO_ROOT/lib/param_parsing.sh"
 
 # ── Config ────────────────────────────────────────────────────────────────────
 IMAGE="opencode-local"
+CONTAINER_HOME_DIR="/home/opencodeuser"
+
 RUNTIME="${OPENCODE_CONTAINER_RUNTIME:-runsc}"
 PROVIDER_TYPE="${OPENCODE_PROVIDER_TYPE:-litellm}"
 OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
 WORKSPACE_DIR="$(pwd)"
-CONTAINER_HOME_DIR="/home/opencodeuser"
 CONTAINER_UID="${OPENCODE_CONTAINER_UID:-1000}"
 CONTAINER_GID="${OPENCODE_CONTAINER_GID:-1000}"
 
@@ -29,7 +31,8 @@ if [[ "$PROVIDER_TYPE" == "litellm" ]]; then
   validate_litellm_params
   volumes+=(-v "$KEY_TMPFILE:$CONTAINER_HOME_DIR/.secrets/litellm-key:ro")
   envs+=(-e "LITE_LLM_BASE_URL=$LITE_LLM_BASE_URL")
-elif [[ "$1" == "gcp" ]]; then
+elif [[ "$PROVIDER_TYPE" == "gcp" ]]; then
+  validate_gcp_params
   volumes+=(-v "$GCP_ADC:/gcp/adc.json:ro")
   envs+=(
     -e "GOOGLE_APPLICATION_CREDENTIALS=/gcp/adc.json" \
