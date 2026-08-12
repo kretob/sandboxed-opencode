@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Shared helpers for LiteLLM-specific behaviors (API key injection via a
-# mounted secrets file). Only loaded by test/opencode_litellm.bats, since
-# this mechanism does not apply to the other wrapper scripts.
+# mounted secrets file).
 
 # Extracts the host-side path of the mounted secrets keyfile from the
 # docker invocation captured in $output. Assumes `run` has already executed.
