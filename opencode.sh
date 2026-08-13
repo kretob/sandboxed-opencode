@@ -124,7 +124,7 @@ GW_IP="$(sudo docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IP
 
 # Wait for squid to be ready before starting opencode, to avoid a race on the
 # first outbound request.
-for _ in $(seq 1 20); do
+for _ in $(seq 1 10); do
   if sudo docker logs "$GW" 2>&1 | grep -q "Accepting HTTP Socket connections"; then
     break
   fi
