@@ -56,3 +56,16 @@ other than the repository's default `egress/allowlist.conf`.
 
 gVisor (`runsc`) is the tested and supported runtime for the egress gateway
 setup. Kata Containers support is deferred/untested.
+
+## Known constraint: gVisor breaks Docker embedded DNS
+
+Under the gVisor runtime (`runsc`), Docker's embedded DNS at `127.0.0.11` does
+**not** work. Docker relies on a host-side iptables DNAT rule to redirect that
+address to its resolver, but gVisor's userspace netstack ignores it. As a
+result, resolving the gateway by container name (`getent hosts <gateway>`)
+returns nothing inside the sandbox.
+
+The wrapper works around this by resolving the gateway's IP on the internal
+network from the host (`docker inspect`) and passing it directly in the
+`HTTPS_PROXY`/`HTTP_PROXY` env vars. Never address the gateway by name from
+inside a `runsc` container.
