@@ -137,3 +137,13 @@ validate_gcp_params() {
     fi
     fi
 }
+
+
+# ── Validate egress filtering parameters  ─────────────────────────────────────
+validate_egress_params() {
+    if [[ ! -s "$EGRESS_ALLOWLIST" ]]; then
+    echo "ERROR: Egress allowlist not found or empty: $EGRESS_ALLOWLIST" >&2
+    echo "Create/populate it, or pass --no-egress-filter to disable egress filtering." >&2
+    exit 1
+    fi
+}

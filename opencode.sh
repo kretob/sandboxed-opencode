@@ -11,10 +11,12 @@ set -euo pipefail
 # ── Resolve repo root (handles symlinked install, e.g. ~/bin/opencode) ───────
 REPO_ROOT="$(dirname "$(readlink -f "$0")")"
 source "$REPO_ROOT/lib/param_parsing.sh"
+source "$REPO_ROOT/lib/egress_filter_setup.sh"
 
 # ── Config ────────────────────────────────────────────────────────────────────
 IMAGE="opencode-local"
 CONTAINER_HOME_DIR="/home/opencodeuser"
+GATEWAY_IMAGE="opencode-egress-gw"
 
 RUNTIME="${OPENCODE_CONTAINER_RUNTIME:-runsc}"
 PROVIDER_TYPE="${OPENCODE_PROVIDER_TYPE:-litellm}"
@@ -24,23 +26,20 @@ CONTAINER_UID="${OPENCODE_CONTAINER_UID:-1000}"
 CONTAINER_GID="${OPENCODE_CONTAINER_GID:-1000}"
 EGRESS_FILTER="${OPENCODE_EGRESS_FILTER:-1}"
 EGRESS_ALLOWLIST="${OPENCODE_EGRESS_ALLOWLIST:-$REPO_ROOT/egress/allowlist.conf}"
-GW_IMAGE="opencode-egress-gw"
 
 parse_script_args "$@"
 
 # ── Combined EXIT cleanup ──────────────────────────────────────────────────────
-# Both the litellm key temp file and the egress gateway/network (if created)
-# must be cleaned up on exit. A single handler is used so neither cleanup
-# path silently clobbers the other.
+# litellm key temp file and egress gateway/network must be cleaned up on exit.
 NET=""
-GW=""
+GATEWAY_CONTAINER=""
 cleanup() {
   if [[ -n "${KEY_TMPFILE:-}" ]]; then
     shred -u "$KEY_TMPFILE" 2>/dev/null || true
     rm -f "$KEY_TMPFILE"
   fi
-  if [[ -n "$GW" ]]; then
-    sudo docker rm -f "$GW" >/dev/null 2>&1 || true
+  if [[ -n "$GATEWAY_CONTAINER" ]]; then
+    sudo docker rm -f "$GATEWAY_CONTAINER" >/dev/null 2>&1 || true
   fi
   if [[ -n "$NET" ]]; then
     sudo docker network rm "$NET" >/dev/null 2>&1 || true
@@ -85,6 +84,7 @@ run_flags=(
 if [[ "$EGRESS_FILTER" == "0" ]]; then
   echo -e "\033[1mWARNING: Egress filtering is DISABLED (--no-egress-filter). The container has unrestricted outbound network access.\033[0m" >&2
 
+  # ── Run without gateway and full internet access ──────────────────
   status=0
   sudo docker run "${run_flags[@]}" \
     "${volumes[@]}" \
@@ -94,50 +94,18 @@ if [[ "$EGRESS_FILTER" == "0" ]]; then
 fi
 
 # ── EGRESS_FILTER=1 (default): route all egress through the squid gateway ────
-if [[ ! -s "$EGRESS_ALLOWLIST" ]]; then
-  echo "ERROR: Egress allowlist not found or empty: $EGRESS_ALLOWLIST" >&2
-  echo "Create/populate it, or pass --no-egress-filter to disable egress filtering." >&2
-  exit 1
-fi
-
-# Build the gateway image on demand.
-if ! sudo docker image inspect "$GW_IMAGE" >/dev/null 2>&1; then
-  sudo docker build -t "$GW_IMAGE" "$REPO_ROOT/egress/gateway"
-fi
-
-NET="opencode-egress-net-$$"
-GW="opencode-egress-gw-$$"
-
-# Internal-only network: no route out except via the gateway sidecar.
-sudo docker network create --internal "$NET" >/dev/null
-
-# Gateway sidecar starts on the default bridge (has internet access).
-sudo docker run -d --rm --name "$GW" \
-  --cap-drop=ALL --security-opt=no-new-privileges \
-  -v "$EGRESS_ALLOWLIST:/etc/opencode/allowlist.conf:ro" \
-  "$GW_IMAGE" >/dev/null
-
-# Attach the gateway to the internal network as well, so opencode can reach
-# it by container name via Docker's embedded DNS.
-sudo docker network connect "$NET" "$GW"
-GW_IP="$(sudo docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$GW")"
-
-# Wait for squid to be ready before starting opencode, to avoid a race on the
-# first outbound request.
-for _ in $(seq 1 10); do
-  if sudo docker logs "$GW" 2>&1 | grep -q "Accepting HTTP Socket connections"; then
-    break
-  fi
-  sleep 0.5
-done
+validate_egress_params
+build_egress_gateway_image
+start_egress_gateway   # sets NET, GATEWAY_CONTAINER, GATEWAY_IP
 
 envs+=(
-  -e "HTTPS_PROXY=http://$GW_IP:3128"
-  -e "https_proxy=http://$GW_IP:3128"
+  -e "HTTPS_PROXY=http://$GATEWAY_IP:3128"
+  -e "https_proxy=http://$GATEWAY_IP:3128"
   -e "NO_PROXY=localhost,127.0.0.1"
   -e "no_proxy=localhost,127.0.0.1"
 )
 
+# ── Run with gateway and restrected internet access ──────────────────────────────
 status=0
 sudo docker run "${run_flags[@]}" \
   --network "$NET" \
