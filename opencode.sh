@@ -133,9 +133,7 @@ done
 
 envs+=(
   -e "HTTPS_PROXY=http://$GW_IP:3128"
-  -e "HTTP_PROXY=http://$GW_IP:3128"
   -e "https_proxy=http://$GW_IP:3128"
-  -e "http_proxy=http://$GW_IP:3128"
   -e "NO_PROXY=localhost,127.0.0.1"
   -e "no_proxy=localhost,127.0.0.1"
 )
