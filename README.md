@@ -30,7 +30,7 @@ sudo docker build --no-cache -t opencode-local .
 **Note:** If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper script `opencode.sh`.
 
 #### B. Install the CLI Wrapper
-Create a symlink to the wrapper script `opencode.sh` in your `~/bin/` directory (or another directory in your `PATH`) as `opencode`. Make sure the script in the repository is executable:
+Create a symlink to the wrapper script `opencode.sh` in your `~/bin/` directory (or another directory in your `PATH`) as `opencode`. Make sure the script in the repository is executabled:
 ```bash
 chmod +x opencode.sh
 mkdir -p ~/bin
@@ -43,6 +43,8 @@ Add `~/bin` to your `PATH` by appending the following to your `~/.bashrc` (if no
 echo 'export PATH="$HOME/bin:$PATH"' >> ~/.bashrc
 source ~/.bashrc
 ```
+
+**Note**: Make sure a potential local installation of OpenCode on `PATH` is not shadowing the new sandboxed variant.
 
 ### 3. Configuration
 Place your configuration file at the directory set by `OPENCODE_CONFIG` (default: `$HOME/.config/opencode`). You can use the `opencode.json`s provided at [opencode-configs](https://codeberg.org/kretob/opencode-configs) as a starting template. Other configurations like `skills/` can be placed there, too.
@@ -64,7 +66,7 @@ sudo docker build --no-cache \
 
 ## Running OpenCode
 
-`opencode` supports two providers: `litellm` (the default) and `gcp` (Google Vertex AI). You can select the provider using the `--provider` flag or the `OPENCODE_PROVIDER_TYPE` environment variable.
+Currently, two providers are supported: `litellm` (the default) and `gcp` (Google Vertex AI). You can select the provider using the `--provider` flag or the `OPENCODE_PROVIDER_TYPE` environment variable.
 
 ### Option A: Using LiteLLM (Default)
 
@@ -83,7 +85,7 @@ export API_KEY_CMD='vault kv get -field=key secret/litellm'  # Vault
 export API_KEY_CMD='cat /home/you/.secrets/litellm-key'      # plain file
 ```
 
-> If your command needs quoting or spaces in an argument, wrap it in a script and point `API_KEY_CMD` at that script's path instead.
+**Note:** If your command needs quoting or spaces in an argument, wrap it in a script and point `API_KEY_CMD` at that script's path instead.
 
 **Alternative:** `LITE_LLM_API_KEY` — set the key directly:
 
