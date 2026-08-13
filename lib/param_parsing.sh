@@ -46,6 +46,17 @@ parse_script_args() {
         export CONTAINER_GID
         shift 2
         ;;
+        --no-egress-filter)
+        EGRESS_FILTER=0
+        export EGRESS_FILTER
+        shift
+        ;;
+        --egress-allowlist)
+        [[ -z "${2:-}" ]] && { echo "ERROR: --egress-allowlist requires a path argument."; exit 1; }
+        EGRESS_ALLOWLIST="$(realpath "$2")"
+        export EGRESS_ALLOWLIST
+        shift 2
+        ;;
         *)
         PASSTHROUGH_ARGS+=("$1")
         shift
@@ -78,8 +89,11 @@ validate_litellm_params() {
     fi
 
     KEY_TMPFILE=$(mktemp -p /dev/shm opencode-key.XXXXXX)
+    export KEY_TMPFILE
     chmod 600 "$KEY_TMPFILE"
-    trap 'shred -u "$KEY_TMPFILE" 2>/dev/null; rm -f "$KEY_TMPFILE"' EXIT
+    # NOTE: no EXIT trap is installed here — the caller (opencode.sh) owns a
+    # single combined EXIT trap so cleanup of the key file, the egress
+    # gateway sidecar, and the egress network all happen together.
 
     "${api_key_cmd_array[@]}" > "$KEY_TMPFILE"
 }

@@ -132,8 +132,45 @@ opencode --provider gcp [-d /path/to/workspace] [arguments...]
 | `--config-dir` | `OPENCODE_CONFIG` | `$HOME/.config/opencode` | Host config directory mounted to the container's config path. |
 | `--uid` | `OPENCODE_CONTAINER_UID` | `1000` | User ID inside the container. |
 | `--gid` | `OPENCODE_CONTAINER_GID` | `1000` | Group ID inside the container. |
+| `--no-egress-filter` | `OPENCODE_EGRESS_FILTER` | `1` (enabled) | Set to `0` / pass the flag to disable the egress allowlist gateway (insecure). |
+| `--egress-allowlist` | `OPENCODE_EGRESS_ALLOWLIST` | `egress/allowlist.conf` | Path to the domain allowlist used by the egress gateway. |
 
 All other arguments are passed through directly to the OpenCode engine in the container.
+
+---
+
+## Egress Allowlist
+
+By default, `opencode.sh` runs the container with **no direct network
+egress**. All outbound traffic is routed through a per-session Squid proxy
+sidecar that only permits connections to the domains listed in
+`egress/allowlist.conf` — everything else is denied. This is on by default
+and requires no configuration beyond editing the allowlist to include your
+LLM provider's host(s).
+
+Two independent controls enforce this:
+- The OpenCode container is attached only to an `--internal` Docker network
+  with no route to the outside world (the backstop).
+- The only path out is the gateway sidecar, which enforces the domain
+  allowlist via Squid's `dstdomain` ACL on `CONNECT` (HTTPS) and HTTP
+  requests.
+
+Edit `egress/allowlist.conf` (one FQDN per line, `#` comments allowed, a
+leading dot matches subdomains) to add or remove allowed destinations —
+allowlist changes should go through code review, since this file is the
+auditable contract for what the sandbox is allowed to reach. Edits take
+effect on the next run without rebuilding any image.
+
+To disable egress filtering entirely (e.g. for local debugging), pass
+`--no-egress-filter` or set `OPENCODE_EGRESS_FILTER=0`. This prints a visible
+warning, since it removes the egress backstop.
+
+To use an allowlist file other than the repository default, pass
+`--egress-allowlist /path/to/file` or set `OPENCODE_EGRESS_ALLOWLIST`.
+
+**Note:** gVisor (`runsc`) is the tested and supported runtime for the egress
+gateway setup; Kata Containers support is deferred/untested. See
+[egress/README.md](egress/README.md) for full details.
 
 ---
 
