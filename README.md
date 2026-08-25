@@ -168,9 +168,8 @@ warning, since it removes the egress backstop.
 To use an allowlist file other than the repository default, pass
 `--egress-allowlist /path/to/file` or set `OPENCODE_EGRESS_ALLOWLIST`.
 
-**Note:** gVisor (`runsc`) is the tested and supported runtime for the egress
-gateway setup; Kata Containers support is deferred/untested. See
-[egress/README.md](egress/README.md) for full details.
+**Note:** See [egress/README.md](egress/README.md) for full details regarding
+the use and functioning of the egress allowlist.
 
 ---
 
