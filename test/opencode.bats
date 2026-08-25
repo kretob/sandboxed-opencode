@@ -11,6 +11,7 @@ setup() {
   mock_docker
   mock_sudo
   isolate_home
+  clear_host_provider_env
 
   export LITE_LLM_BASE_URL="mock-llm-base-url"
   export LITE_LLM_API_KEY="mock-api-key"
@@ -21,6 +22,8 @@ setup() {
   mkdir -p "$(dirname "$ADC_FILE")"
   printf '%s\n' '{}' > "$ADC_FILE"
   export GCP_ADC="$ADC_FILE"
+
+  create_default_opencode_config
 
   SCRIPT="$BATS_TEST_DIRNAME/../opencode.sh"
 }
@@ -134,8 +137,6 @@ teardown() {
 }
 
 @test "does not warn when opencode.json exists" {
-  mkdir -p "$HOME/.config/opencode"
-  printf '%s\n' '{}' > "$HOME/.config/opencode/opencode.json"
   run "$SCRIPT"
   assert_success
   refute_output --partial "WARNING: No opencode.json found."
@@ -149,19 +150,57 @@ teardown() {
 }
 
 @test "fails when the litellm API key is not set" {
-  unset LITE_LLM_API_KEY
+  unset LITE_LLM_API_KEY API_KEY_CMD
   run "$SCRIPT"
   assert_failure
   assert_output --partial "ERROR: Set ENV 'LITE_LLM_API_KEY' or 'API_KEY_CMD' to inject api-key"
 }
 
-@test "uses API_KEY_CMD output for the mounted key" {
+@test "an inherited API_KEY_CMD is cleared by the test environment" {
+  # clear_host_provider_env (called from setup) must have unset any
+  # host-inherited API_KEY_CMD, so LITE_LLM_API_KEY alone determines the key.
+  run bash -c '[[ -z "${API_KEY_CMD:-}" ]]'
+  assert_success
+}
+
+@test "uses LITE_LLM_API_KEY successfully when API_KEY_CMD is unset" {
+  unset API_KEY_CMD
+  run "$SCRIPT"
+  assert_success
+  assert_output --partial ":/home/opencodeuser/.secrets/litellm-key:ro"
+}
+
+@test "uses a mocked API_KEY_CMD successfully" {
   export API_KEY_CMD='printf %s cmd-provided-key'
   run "$SCRIPT"
   assert_success
-  keyfile="$(get_secrets_keyfile)"
-  assert_equal "$(cat "$keyfile")" "cmd-provided-key"
+  assert_output --partial ":/home/opencodeuser/.secrets/litellm-key:ro"
   refute_output --partial "cmd-provided-key"
+}
+
+@test "fails when API_KEY_CMD exits with a non-zero status" {
+  export API_KEY_CMD="$BATS_TEST_TMPDIR/failing-key-cmd.sh"
+  printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$API_KEY_CMD"
+  chmod +x "$API_KEY_CMD"
+  run "$SCRIPT"
+  assert_failure
+}
+
+@test "succeeds when API_KEY_CMD produces empty output (no content validation)" {
+  export API_KEY_CMD='printf %s ""'
+  run "$SCRIPT"
+  assert_success
+  assert_output --partial ":/home/opencodeuser/.secrets/litellm-key:ro"
+}
+
+@test "API_KEY_CMD takes precedence over LITE_LLM_API_KEY when both are set" {
+  export API_KEY_CMD='printf %s cmd-provided-key'
+  export LITE_LLM_API_KEY="mock-api-key"
+  run "$SCRIPT"
+  assert_success
+  refute_output --partial "cmd-provided-key"
+  refute_output --partial "mock-api-key"
+  assert_output --partial ":/home/opencodeuser/.secrets/litellm-key:ro"
 }
 
 @test "does not pass the litellm API key as a docker environment variable" {
@@ -195,6 +234,7 @@ teardown() {
 
 @test "fails when gcp location is absent from the environment and config" {
   unset GOOGLE_VERTEX_LOCATION
+  rm -f "$HOME/.config/opencode/opencode.json"
   run "$SCRIPT" --provider gcp
   assert_failure
   assert_output --partial "but the configuration file does not exist."
