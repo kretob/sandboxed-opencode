@@ -1,0 +1,23 @@
+http_port 3128
+# no caching, no via headers leaking, foreground
+cache deny all
+pid_filename none
+access_log stdio:/dev/stdout squid
+cache_log stdio:/dev/stderr
+
+# Allowlist (rendered from allowlist.conf)
+acl allowed_domains dstdomain @@ALLOWED_DOMAINS@@
+acl SSL_ports port 443
+acl CONNECT method CONNECT
+
+# Only HTTPS CONNECT tunnels to allowlisted domains
+http_access deny CONNECT !SSL_ports
+http_access allow CONNECT allowed_domains
+# Allow plain HTTP GET to allowlisted domains too (e.g. some API health checks)
+http_access allow allowed_domains
+http_access deny all
+
+# Block access to link-local / metadata by refusing to resolve/route them:
+# (defense in depth; internal net already prevents this)
+acl metadata dst 169.254.0.0/16
+http_access deny metadata

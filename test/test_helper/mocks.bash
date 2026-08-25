@@ -5,6 +5,35 @@ mock_docker() {
   mkdir -p "$BATS_FILE_TMPDIR/bin"
   cat > "$BATS_FILE_TMPDIR/bin/docker" <<'INNER_EOF'
 #!/usr/bin/env bash
+# Logs every invocation verbatim (independent of the caller's own stdout
+# redirection) so tests can assert on calls whose output the script under
+# test discards, e.g. cleanup()'s `docker rm -f` / `docker network rm`, or
+# the >/dev/null'd `docker network create` / gateway `docker run -d`.
+if [[ -n "${DOCKER_CALL_LOG:-}" ]]; then
+  printf '%s\n' "$*" >> "$DOCKER_CALL_LOG"
+fi
+
+# ── Special-cased subcommands used by lib/egress_filter_setup.sh ─────────────
+case "$1 $2" in
+  "image inspect")
+    # build_egress_gateway_image: controls whether a `docker build` is triggered.
+    [[ "${MOCK_DOCKER_IMAGE_EXISTS:-1}" == "1" ]] && exit 0 || exit 1
+    ;;
+  "inspect -f")
+    # start_egress_gateway: captured into GATEWAY_IP.
+    echo "${MOCK_GATEWAY_IP:-172.30.0.5}"
+    exit 0
+    ;;
+esac
+
+if [[ "$1" == "logs" ]]; then
+  # start_egress_gateway's readiness poll greps this for the ready string.
+  if [[ "${MOCK_DOCKER_GATEWAY_READY:-1}" == "1" ]]; then
+    echo "2024/01/01 00:00:00| Accepting HTTP Socket connections"
+  fi
+  exit 0
+fi
+
 echo "docker called with: $@"
 exit 0
 INNER_EOF

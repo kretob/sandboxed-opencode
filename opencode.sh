@@ -2,7 +2,8 @@
 #################################### opencode.sh ################################
 # opencode.sh — Run OpenCode in a gVisor-sandboxed Docker container
 # Usage: ./opencode.sh [-d mounted-dir] [--runtime runtime] [--provider litellm|gcp]
-#                       [--config-dir dir] [--uid uid] [--gid gid] [opencode arguments...]
+#                       [--config-dir dir] [--uid uid] [--gid gid]
+#                       [--no-egress-filter] [--egress-allowlist path] [opencode arguments...]
 # Place this script in your PATH (e.g. ~/bin/opencode) for global access.
 
 set -euo pipefail
@@ -10,10 +11,12 @@ set -euo pipefail
 # ── Resolve repo root (handles symlinked install, e.g. ~/bin/opencode) ───────
 REPO_ROOT="$(dirname "$(readlink -f "$0")")"
 source "$REPO_ROOT/lib/param_parsing.sh"
+source "$REPO_ROOT/lib/egress_filter_setup.sh"
 
 # ── Config ────────────────────────────────────────────────────────────────────
 IMAGE="opencode-local"
 CONTAINER_HOME_DIR="/home/opencodeuser"
+GATEWAY_IMAGE="opencode-egress-gw"
 
 RUNTIME="${OPENCODE_CONTAINER_RUNTIME:-runsc}"
 PROVIDER_TYPE="${OPENCODE_PROVIDER_TYPE:-litellm}"
@@ -21,8 +24,28 @@ OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/.config/opencode}"
 WORKSPACE_DIR="${OPENCODE_WORKSPACE_DIR:-$(pwd)}"
 CONTAINER_UID="${OPENCODE_CONTAINER_UID:-1000}"
 CONTAINER_GID="${OPENCODE_CONTAINER_GID:-1000}"
+EGRESS_FILTER="${OPENCODE_EGRESS_FILTER:-1}"
+EGRESS_ALLOWLIST="${OPENCODE_EGRESS_ALLOWLIST:-$REPO_ROOT/egress/allowlist.conf}"
 
 parse_script_args "$@"
+
+# ── Combined EXIT cleanup ──────────────────────────────────────────────────────
+# litellm key temp file and egress gateway/network must be cleaned up on exit.
+NET=""
+GATEWAY_CONTAINER=""
+cleanup() {
+  if [[ -n "${KEY_TMPFILE:-}" ]]; then
+    shred -u "$KEY_TMPFILE" 2>/dev/null || true
+    rm -f "$KEY_TMPFILE"
+  fi
+  if [[ -n "$GATEWAY_CONTAINER" ]]; then
+    sudo docker rm -f "$GATEWAY_CONTAINER" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "$NET" ]]; then
+    sudo docker network rm "$NET" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
 
 # ── Define volumes and envs ───────────────────────────────────────────────────
 volumes=(-v "$WORKSPACE_DIR:/workspace" -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro")
@@ -43,17 +66,50 @@ elif [[ "$PROVIDER_TYPE" == "gcp" ]]; then
   )
 fi
 
-# ── Run ───────────────────────────────────────────────────────────────────────
-exec sudo docker run --rm -it \
-  --runtime="$RUNTIME" \
-  --user "$CONTAINER_UID:$CONTAINER_GID" \
-  --cpus="2.0" \
-  --memory="4g" \
-  --memory-reservation="2g" \
-  --memory-swap="4g" \
-  --security-opt=no-new-privileges \
-  --cap-drop=ALL \
-  --pids-limit=256 \
+# ── Common hardened docker run flags (shared by both egress paths) ───────────
+run_flags=(
+  --rm -it
+  --runtime="$RUNTIME"
+  --user "$CONTAINER_UID:$CONTAINER_GID"
+  --cpus="2.0"
+  --memory="4g"
+  --memory-reservation="2g"
+  --memory-swap="4g"
+  --security-opt=no-new-privileges
+  --cap-drop=ALL
+  --pids-limit=256
+)
+
+# ── Egress allowlist gateway (default-on) ─────────────────────────────────────
+if [[ "$EGRESS_FILTER" == "0" ]]; then
+  echo -e "\033[1mWARNING: Egress filtering is DISABLED (--no-egress-filter). The container has unrestricted outbound network access.\033[0m" >&2
+
+  # ── Run without gateway and full internet access ──────────────────
+  status=0
+  sudo docker run "${run_flags[@]}" \
+    "${volumes[@]}" \
+    "${envs[@]}" \
+    "$IMAGE" "${PASSTHROUGH_ARGS[@]}" || status=$?
+  exit "$status"
+fi
+
+# ── EGRESS_FILTER=1 (default): route all egress through the squid gateway ────
+validate_egress_params
+build_egress_gateway_image
+start_egress_gateway   # sets NET, GATEWAY_CONTAINER, GATEWAY_IP
+
+envs+=(
+  -e "HTTPS_PROXY=http://$GATEWAY_IP:3128"
+  -e "https_proxy=http://$GATEWAY_IP:3128"
+  -e "NO_PROXY=localhost,127.0.0.1"
+  -e "no_proxy=localhost,127.0.0.1"
+)
+
+# ── Run with gateway and restrected internet access ──────────────────────────────
+status=0
+sudo docker run "${run_flags[@]}" \
+  --network "$NET" \
   "${volumes[@]}" \
   "${envs[@]}" \
-  "$IMAGE" "${PASSTHROUGH_ARGS[@]}"
+  "$IMAGE" "${PASSTHROUGH_ARGS[@]}" || status=$?
+exit "$status"
