@@ -2,7 +2,7 @@ FROM ubuntu:24.04
 
 LABEL org.opencode.egress="run via opencode.sh for egress filtering"
 
-ARG OPENCODE_VERSION=1.18.11
+ARG OPENCODE_VERSION=1.18.31
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
