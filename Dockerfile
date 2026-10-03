@@ -17,7 +17,8 @@ RUN apt-get update && \
       sqlite3 \
       file \
       less \
-      shellcheck && \
+      shellcheck \
+      vim-tiny && \
     rm -rf /var/lib/apt/lists/*
 
 # Non-root user — NO sudo granted.
@@ -46,8 +47,10 @@ RUN mkdir -p \
       /home/opencodeuser/.cache/opencode && \
     chmod 0555 /home/opencodeuser/.opencode/bin/opencode
 
-# Ensure the binary is on PATH
-ENV PATH="/home/opencodeuser/.opencode/bin:${PATH}"
+# Ensure the binary is on PATH and vi is default editor
+ENV PATH="/home/opencodeuser/.opencode/bin:${PATH}" \
+    EDITOR=vi \
+    VISUAL=vi
 
 WORKDIR /workspace
 ENTRYPOINT ["opencode"]
