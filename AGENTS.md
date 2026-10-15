@@ -10,6 +10,13 @@ wrapper `opencode.sh` builds a `docker run` invocation; `lib/param_parsing.sh`
 parses flags/env. The container runs as non-root `opencodeuser` (UID/GID 1000)
 with `--cap-drop=ALL`, `no-new-privileges`, and CPU/memory/PID limits.
 
+`claude.sh` runs a separate `claude-local` image via the same LiteLLM key and
+egress libraries. It accepts wrapper flags before `--`, then passes Claude CLI
+arguments through. The Claude sandbox uses a dedicated writable home from
+`CLAUDE_SANDBOX_CONFIG` (default `~/.config/claude`), not the host `~/.claude`.
+The key stays in a read-only file mount and Claude reads it with `apiKeyHelper`.
+Do not forward host Claude credentials or provider variables into the image.
+
 - Runtimes: gVisor (`runsc`, default) and Kata. **gVisor is the tested target;
   Kata is not validated.**
 - Providers: `litellm` (default) and `gcp` (Vertex AI).

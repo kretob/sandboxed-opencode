@@ -1,6 +1,6 @@
-# Sandboxed OpenCode
+# Sandboxed OpenCode and Claude Code
 
-This repository provides scripts to run [OpenCode](https://opencode.ai) securely inside a sandboxed Docker container. This setup isolates OpenCode from your host machine while granting it controlled access to your working directory. Two sandbox runtimes are supported: [gVisor](https://gvisor.dev) (`runsc`, the default) and [Kata Containers](https://katacontainers.io) (`kata`).
+This repository provides wrappers to run [OpenCode](https://opencode.ai) or [Claude Code](https://code.claude.com) inside a sandboxed Docker container. The container gets the selected working directory and routes network access through an allowlisted gateway by default. Two runtimes are supported: [gVisor](https://gvisor.dev) (`runsc`, the tested default) and [Kata Containers](https://katacontainers.io) (`kata`, not validated here).
 
 ---
 
@@ -136,6 +136,53 @@ opencode --provider gcp [-d /path/to/workspace] [arguments...]
 | `--egress-allowlist` | `OPENCODE_EGRESS_ALLOWLIST` | `egress/allowlist.conf` | Path to the domain allowlist used by the egress gateway. |
 
 All other arguments are passed through directly to the OpenCode engine in the container.
+
+---
+
+## Running Claude Code through LiteLLM
+
+Build the separate Claude image (the build downloads the pinned Claude Code release):
+
+```bash
+sudo docker build --no-cache -f claude.dockerfile -t claude-local .
+```
+
+Install the wrapper as `claude` on your `PATH`. Claude Code itself does **not** need to be installed on the host:
+
+```bash
+chmod +x claude.sh
+mkdir -p ~/bin
+ln -sf "$(pwd)/claude.sh" ~/bin/claude
+```
+
+Use the **gateway root URL** (Claude appends `/v1/messages`), a LiteLLM key from `API_KEY_CMD` or `LITE_LLM_API_KEY` as described above, and a model alias served by LiteLLM:
+
+```bash
+export LITE_LLM_BASE_URL="https://your-litellm-endpoint"
+export API_KEY_CMD='pass show litellm/api-key'
+export CLAUDE_MODEL="your-sonnet-alias"
+export CLAUDE_HAIKU_MODEL="your-haiku-alias" # optional; defaults to CLAUDE_MODEL
+claude -d /path/to/workspace -- -p 'Summarize this project'
+claude -- # interactive session in the current directory
+```
+
+Wrapper options go **before** `--`; Claude Code flags and prompts go **after** it. The wrapper accepts `-d`/`--dir`, `--runtime`, `--config-dir`, `--uid`, `--gid`, `--egress-allowlist`, and `--no-egress-filter`. Unknown wrapper flags fail with an error. It uses a TTY when stdin and stdout are terminals, and runs without one for pipelines and `-p` invocations.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CLAUDE_SANDBOX_CONFIG` | `$HOME/.config/claude` | Dedicated persistent, writable sandbox home; `--config-dir` overrides it. This is **not** the host's `~/.claude`. |
+| `CLAUDE_WORKSPACE_DIR` | Current directory | Mounted at `/workspace`; `-d` overrides it. |
+| `CLAUDE_CONTAINER_RUNTIME` | `runsc` | `--runtime` overrides it. |
+| `CLAUDE_CONTAINER_UID` / `CLAUDE_CONTAINER_GID` | `1000` / `1000` | `--uid` / `--gid` override these. Build the image with matching `OPENCODE_UID` and `OPENCODE_GID` args for another identity. |
+| `CLAUDE_EGRESS_FILTER` | `1` | `--no-egress-filter` disables it. |
+| `CLAUDE_EGRESS_ALLOWLIST` | `egress/allowlist.conf` | Selected allowlist; `--egress-allowlist` overrides it. |
+| `CLAUDE_MODEL` | Required | LiteLLM model alias for `ANTHROPIC_MODEL`. |
+| `CLAUDE_HAIKU_MODEL` | `CLAUDE_MODEL` | Alias for Claude's background/Haiku requests. |
+| `CLAUDE_SONNET_MODEL` / `CLAUDE_OPUS_MODEL` | Unset | Optional overrides for Claude's Sonnet/Opus aliases. |
+
+The sandbox home persists Claude settings, sessions, plugins, and other home-directory state. Claude reads settings from its `CLAUDE_CONFIG_DIR` inside that mount. The wrapper supplies `apiKeyHelper` as a per-session setting; it reads a read-only key file instead of placing the key in Docker environment arguments. The key file is mode `0600` and owned by the configured container UID/GID for the duration of the session. Processes running in that container can read it. The wrapper also disables nonessential traffic, updates, marketplace autoinstall, and login/logout commands.
+
+Add the LiteLLM hostname to the selected egress allowlist yourself before running. The gateway and proxy are shared with OpenCode. Confirm LiteLLM accepts the key and model aliases with a live request; a gateway expecting Anthropic-format messages should serve `POST /v1/messages`. Docker and `runsc` are needed to validate the image, proxy, and API connectivity on the target host.
 
 ---
 

@@ -88,14 +88,23 @@ validate_litellm_params() {
     api_key_cmd_array=(${API_KEY_CMD})
     fi
 
-    KEY_TMPFILE=$(mktemp -p /dev/shm opencode-key.XXXXXX)
+    KEY_TMPFILE=$(mktemp -p /dev/shm "${1:-opencode}-key.XXXXXX")
     export KEY_TMPFILE
     chmod 600 "$KEY_TMPFILE"
-    # NOTE: no EXIT trap is installed here — the caller (opencode.sh) owns a
-    # single combined EXIT trap so cleanup of the key file, the egress
-    # gateway sidecar, and the egress network all happen together.
+    # The wrapper owns the EXIT trap for the key file and egress resources.
 
-    "${api_key_cmd_array[@]}" > "$KEY_TMPFILE"
+    if [[ "${1:-opencode}" == "claude" ]]; then
+        # Command substitution strips trailing newlines from the helper value.
+        local key
+        key=$("${api_key_cmd_array[@]}")
+        if [[ -z "$key" ]]; then
+            echo "ERROR: LiteLLM key command returned an empty key." >&2
+            return 1
+        fi
+        printf '%s' "$key" > "$KEY_TMPFILE"
+    else
+        "${api_key_cmd_array[@]}" > "$KEY_TMPFILE"
+    fi
 }
 
 
