@@ -5,12 +5,17 @@ the egress layer.
 
 ## What this project is
 
-Scripts to run OpenCode inside a hardened, sandboxed Docker container. The host
-wrapper `opencode.sh` builds a `docker run` invocation; `lib/param_parsing.sh`
-parses flags/env. The container runs as non-root `opencodeuser` (UID/GID 1000)
-with `--cap-drop=ALL`, `no-new-privileges`, and CPU/memory/PID limits.
+Scripts to run OpenCode or Claude Code inside hardened, sandboxed Docker
+containers. The host wrappers `opencode.sh` and `claude.sh` build Docker run
+invocations; `lib/param_parsing.sh` parses shared options. Both images are built
+from `Dockerfile`, which has a shared `base` stage and separate `claude` and
+`opencode` targets. Build with `--target opencode` for `opencode-local` and
+`--target claude` for `claude-local`. The `opencode` stage is last, so a build
+without `--target` defaults to the OpenCode image. Both containers run as
+non-root `opencodeuser` (UID/GID 1000) with `--cap-drop=ALL`,
+`no-new-privileges`, and CPU/memory/PID limits.
 
-`claude.sh` runs a separate `claude-local` image via the same LiteLLM key and
+`claude.sh` runs the `claude-local` image via the shared LiteLLM key and
 egress libraries. It accepts wrapper flags before `--`, then passes Claude CLI
 arguments through. The Claude sandbox uses a dedicated writable home from
 `CLAUDE_SANDBOX_CONFIG` (default `~/.config/claude`), not the host `~/.claude`.

@@ -22,12 +22,12 @@ GVISOR_VERSION=20240101 KATA_VERSION=4.0.0 ./scripts/setup_sandbox.sh --gvisor -
 
 ### 2. Build the Docker Image & Install CLI Wrapper
 
-#### A. Build the Docker Image
-Build the local `opencode-local` image:
+#### A. Build the OpenCode Image
+Build the local `opencode-local` image from the `opencode` target in the shared `Dockerfile`:
 ```bash
-sudo docker build --no-cache -t opencode-local .
+sudo docker build --no-cache --target opencode -t opencode-local .
 ```
-**Note:** If you customize the image name/tag, ensure you update the `IMAGE` variable at the top of the wrapper script `opencode.sh`.
+**Note:** If you customize the image name/tag, update the `IMAGE` variable at the top of `opencode.sh`.
 
 #### B. Install the CLI Wrapper
 Create a symlink to the wrapper script `opencode.sh` in your `~/bin/` directory (or another directory in your `PATH`) as `opencode`. Make sure the script in the repository is executabled:
@@ -58,6 +58,7 @@ The container runs as the non-root `opencodeuser` baked into the image at a fixe
 To override this, you can rebuild the image with matching build args, or pass custom values at runtime via `--uid`/`--gid` flags or `OPENCODE_CONTAINER_UID`/`OPENCODE_CONTAINER_GID` environment variables:
 ```bash
 sudo docker build --no-cache \
+  --target opencode \
   --build-arg OPENCODE_UID=1001 --build-arg OPENCODE_GID=1001 \
   -t opencode-local .
 ```
@@ -141,10 +142,10 @@ All other arguments are passed through directly to the OpenCode engine in the co
 
 ## Running Claude Code through LiteLLM
 
-Build the separate Claude image (the build downloads the pinned Claude Code release):
+Build the `claude-local` image from the `claude` target in the shared `Dockerfile` (the build downloads the pinned Claude Code release):
 
 ```bash
-sudo docker build --no-cache -f claude.dockerfile -t claude-local .
+sudo docker build --no-cache --target claude -t claude-local .
 ```
 
 Install the wrapper as `claude` on your `PATH`. Claude Code itself does **not** need to be installed on the host:
