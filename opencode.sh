@@ -14,7 +14,7 @@ source "$REPO_ROOT/lib/param_parsing.sh"
 source "$REPO_ROOT/lib/egress_filter_setup.sh"
 
 # ── Config ────────────────────────────────────────────────────────────────────
-IMAGE="opencode-local"
+IMAGE="opencode-local" # "opencode-v1-local"
 CONTAINER_HOME_DIR="/home/opencodeuser"
 GATEWAY_IMAGE="opencode-egress-gw"
 
@@ -48,13 +48,16 @@ cleanup() {
 trap cleanup EXIT
 
 # ── Define volumes and envs ───────────────────────────────────────────────────
-volumes=(-v "$WORKSPACE_DIR:/workspace" -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode:ro")
+volumes=(-v "$WORKSPACE_DIR:/workspace" -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode")
 envs=(-e "HOME=$CONTAINER_HOME_DIR" -e "OPENCODE_CONFIG_ROOT=$CONTAINER_HOME_DIR/.config/opencode")
 
 if [[ "$PROVIDER_TYPE" == "litellm" ]]; then
   validate_litellm_params
   volumes+=(-v "$KEY_TMPFILE:$CONTAINER_HOME_DIR/.secrets/litellm-key:ro")
-  envs+=(-e "LITE_LLM_BASE_URL=$LITE_LLM_BASE_URL")
+  envs+=(
+    -e "LITE_LLM_BASE_URL=$LITE_LLM_BASE_URL" \
+    -e "OPENCODE_DISABLE_FREE_MODELS=1"
+  )
 elif [[ "$PROVIDER_TYPE" == "gcp" ]]; then
   GCP_ADC="$HOME/.config/gcloud/application_default_credentials.json"
   validate_gcp_params

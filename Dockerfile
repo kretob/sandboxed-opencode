@@ -1,7 +1,7 @@
 FROM ubuntu:24.04 AS base
 
-ARG OPENCODE_VERSION=1.18.33
-ARG CLAUDE_VERSION=2.1.300
+ARG OPENCODE_VERSION=2.2.6 # 1.18.33
+ARG CLAUDE_VERSION=2.1.328
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -63,7 +63,8 @@ FROM base AS opencode
 LABEL org.opencode.egress="run via opencode.sh for egress filtering"
 
 # Install a reviewed OpenCode release via the official install script.
-RUN curl -fsSL https://opencode.ai/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path
+
+RUN curl -fsSL https://opencode.ai/v2/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path
 
 # Pre-create runtime state/cache dirs. Everything under $HOME is owned by
 # opencodeuser (the runtime --user). Only the mutable state/cache dirs are writable.
