@@ -1,8 +1,7 @@
-FROM ubuntu:24.04
+FROM ubuntu:24.04 AS base
 
-LABEL org.opencode.egress="run via opencode.sh for egress filtering"
-
-ARG OPENCODE_VERSION=1.18.33
+ARG OPENCODE_VERSION=2.2.6 # 1.18.33
+ARG CLAUDE_VERSION=2.1.328
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -33,8 +32,39 @@ RUN userdel -r ubuntu 2>/dev/null || true; \
 USER opencodeuser
 WORKDIR /home/opencodeuser
 
+#############################
+# TARGET: CLAUDE CODE IMAGE #
+#############################
+FROM base AS claude
+LABEL org.claude.egress="run via claude.sh for egress filtering"
+
+RUN curl -fsSL https://claude.ai/install.sh -o /tmp/claude-install.sh && \
+    bash /tmp/claude-install.sh "$CLAUDE_VERSION" && \
+    rm /tmp/claude-install.sh
+
+# The native installer links ~/.local/bin/claude to its versioned binary.
+# The wrapper mounts an isolated writable HOME for settings, history, and cache.
+RUN mkdir -p /home/opencodeuser/claude-home && \
+    test -x /home/opencodeuser/.local/bin/claude && \
+    chmod -R go-w /home/opencodeuser && \
+    chmod 0555 /home/opencodeuser/.local/bin/claude
+
+ENV PATH="/home/opencodeuser/.local/bin:${PATH}" \
+    EDITOR=vi \
+    VISUAL=vi
+
+WORKDIR /workspace
+ENTRYPOINT ["/home/opencodeuser/.local/bin/claude"]
+
+###########################
+# TARGET: OPEN CODE IMAGE #
+###########################
+FROM base AS opencode
+LABEL org.opencode.egress="run via opencode.sh for egress filtering"
+
 # Install a reviewed OpenCode release via the official install script.
-RUN curl -fsSL https://opencode.ai/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path
+
+RUN curl -fsSL https://opencode.ai/v2/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path
 
 # Pre-create runtime state/cache dirs. Everything under $HOME is owned by
 # opencodeuser (the runtime --user). Only the mutable state/cache dirs are writable.

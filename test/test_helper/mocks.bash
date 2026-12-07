@@ -34,6 +34,15 @@ if [[ "$1" == "logs" ]]; then
   exit 0
 fi
 
+if [[ "$1" == "run" && -n "${MOCK_KEY_CAPTURE:-}" ]]; then
+  for arg in "$@"; do
+    if [[ "$arg" == *:/home/opencodeuser/.secrets/litellm-key:ro ]]; then
+      key_file="${arg%%:/home/opencodeuser/.secrets/litellm-key:ro}"
+      printf '%s %s %s\n' "$key_file" "$(wc -c < "$key_file")" "$(stat -c %a "$key_file")" > "$MOCK_KEY_CAPTURE"
+    fi
+  done
+fi
+
 echo "docker called with: $@"
 exit 0
 INNER_EOF
