@@ -11,6 +11,7 @@ set -euo pipefail
 # ── Resolve repo root (handles symlinked install, e.g. ~/bin/opencode) ───────
 REPO_ROOT="$(dirname "$(readlink -f "$0")")"
 source "$REPO_ROOT/lib/param_parsing.sh"
+source "$REPO_ROOT/lib/session_cleanup.sh"
 source "$REPO_ROOT/lib/egress_filter_setup.sh"
 
 # ── Config ────────────────────────────────────────────────────────────────────
