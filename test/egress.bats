@@ -1,5 +1,6 @@
 #!/usr/bin/env bats
-# Tests for the egress-allowlist gateway feature (lib/egress_filter_setup.sh,
+# Tests for session cleanup and the egress-allowlist gateway feature
+# (lib/session_cleanup.sh, lib/egress_filter_setup.sh,
 # plus the related flag/env parsing in lib/param_parsing.sh and the
 # gateway wiring in opencode.sh). All docker/sudo calls are mocked; no real
 # containers, images, or networks are created — see test_helper/mocks.bash.
@@ -39,7 +40,7 @@ teardown() {
 @test "starts the egress gateway network and container by default" {
   run "$SCRIPT"
   assert_success
-  assert_docker_log_contains "network create --internal opencode-egress-net-"
+  assert_docker_log_contains "network create --internal --label io.sandboxed-code.managed=1"
   assert_docker_log_contains "run -d --rm --name opencode-egress-gw-"
   assert_output --partial "network connect opencode-egress-net-"
 }
@@ -88,11 +89,128 @@ teardown() {
 
 # --- Cleanup ---
 
-@test "removes the gateway container and network on exit" {
-  run "$SCRIPT"
+@test "removes labeled orphan resources on startup even with filtering disabled" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_PROXY_IDS MOCK_NETWORK_IDS
+  run "$SCRIPT" --no-egress-filter
   assert_success
-  assert_docker_log_contains "rm -f opencode-egress-gw-"
-  assert_docker_log_contains "network rm opencode-egress-net-"
+  assert_docker_log_contains "rm -f $MOCK_PROXY_IDS"
+  assert_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+}
+
+@test "startup sweep skips a session whose launcher holds the lock" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111
+  mkdir -m 700 "$HOME/.sandboxed-code-locks"
+  exec 8>"$HOME/.sandboxed-code-locks/$MOCK_SESSION_IDS.lock"
+  flock -n 8
+  run "$SCRIPT" --no-egress-filter 8>&-
+  exec 8>&-
+  assert_success
+  refute_docker_log_contains "label=io.sandboxed-code.session=$MOCK_SESSION_IDS"
+}
+
+@test "startup sweep discovers a network left before the proxy was created" {
+  export MOCK_NETWORK_SESSION=11111111-1111-4111-8111-111111111111
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_NETWORK_IDS MOCK_DISCOVERY_NETWORK_IDS="$MOCK_NETWORK_IDS"
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run begin_sandbox_session
+  assert_success
+  assert_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+}
+
+@test "startup sweep leaves a live sandbox session alone" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111 MOCK_SANDBOX_STATE=running
+  printf -v MOCK_SANDBOX_IDS '%064d' 1
+  export MOCK_SANDBOX_IDS
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run begin_sandbox_session
+  assert_output --partial "sandbox $MOCK_SANDBOX_IDS is not stopped (running)"
+  assert_docker_log_contains "container inspect --format {{.State.Status}} $MOCK_SANDBOX_IDS"
+  refute_docker_log_contains "rm $MOCK_SANDBOX_IDS"
+}
+
+@test "startup sweep retains proxy and network when sandbox inspection fails and it may remain" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111 MOCK_SANDBOX_INSPECT_STATUS=1
+  printf -v MOCK_SANDBOX_IDS '%064d' 1
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_SANDBOX_IDS MOCK_PROXY_IDS MOCK_NETWORK_IDS
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run begin_sandbox_session
+  assert_output --partial 'it may still exist, leaving its gateway and network'
+  refute_docker_log_contains "rm $MOCK_SANDBOX_IDS"
+  refute_docker_log_contains "rm -f $MOCK_PROXY_IDS"
+  refute_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+}
+
+@test "startup sweep continues cleanup after an auto-removed sandbox disappears" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111 MOCK_SANDBOX_INSPECT_STATUS=1
+  printf -v MOCK_SANDBOX_IDS '%064d' 1
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_SANDBOX_IDS MOCK_PROXY_IDS MOCK_NETWORK_IDS MOCK_CONTAINER_ABSENT_IDS="$MOCK_SANDBOX_IDS"
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run begin_sandbox_session
+  assert_docker_log_contains "rm -f $MOCK_PROXY_IDS"
+  assert_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+}
+
+@test "startup sweep continues cleanup when the sandbox vanishes during removal" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111 MOCK_CONTAINER_RM_STATUS=1
+  printf -v MOCK_SANDBOX_IDS '%064d' 1
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_SANDBOX_IDS MOCK_PROXY_IDS MOCK_NETWORK_IDS MOCK_CONTAINER_ABSENT_IDS="$MOCK_SANDBOX_IDS" MOCK_CONTAINER_RM_FAIL_IDS="$MOCK_SANDBOX_IDS"
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run begin_sandbox_session
+  assert_docker_log_contains "rm -f $MOCK_PROXY_IDS"
+  assert_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+}
+
+@test "startup sweep retains a network when proxy removal fails and the proxy remains" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111 MOCK_CONTAINER_RM_STATUS=1
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_PROXY_IDS MOCK_NETWORK_IDS MOCK_CONTAINER_RM_FAIL_IDS="$MOCK_PROXY_IDS"
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run begin_sandbox_session
+  assert_output --partial "could not remove proxy $MOCK_PROXY_IDS; it may still exist, leaving its network"
+  refute_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+}
+
+@test "network removal failure is reported without disconnecting endpoints" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111 MOCK_NETWORK_RM_STATUS=1 MOCK_NETWORK_RM_ERROR='network endpoint remains attached'
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_NETWORK_IDS
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run begin_sandbox_session
+  assert_output --partial "could not remove network $MOCK_NETWORK_IDS after 3 attempts: network endpoint remains attached"
+  assert_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+  refute_docker_log_contains 'network disconnect'
+}
+
+@test "exit cleanup force-removes the current sandbox" {
+  export MOCK_SANDBOX_IDS MOCK_PROXY_IDS MOCK_NETWORK_IDS
+  printf -v MOCK_SANDBOX_IDS '%064d' 1
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run remove_session_resources 11111111-1111-4111-8111-111111111111 exit
+  assert_docker_log_contains "rm -f $MOCK_SANDBOX_IDS"
+}
+
+@test "sweep mode refuses to force-remove a sandbox" {
+  export MOCK_SANDBOX_IDS MOCK_PROXY_IDS MOCK_NETWORK_IDS
+  printf -v MOCK_SANDBOX_IDS '%064d' 1
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  source "$REPO_ROOT/lib/session_cleanup.sh"
+  run remove_session_resources 11111111-1111-4111-8111-111111111111 sweep
+  assert_docker_log_contains "rm $MOCK_SANDBOX_IDS"
+  refute_docker_log_contains "rm -f $MOCK_SANDBOX_IDS"
 }
 
 # --- --no-egress-filter / OPENCODE_EGRESS_FILTER=0 ---

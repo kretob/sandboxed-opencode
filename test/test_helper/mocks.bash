@@ -14,7 +14,69 @@ if [[ -n "${DOCKER_CALL_LOG:-}" ]]; then
 fi
 
 # ── Special-cased subcommands used by lib/egress_filter_setup.sh ─────────────
+if [[ "$1" == container && "$2" == ls && "$*" == *"--filter id="* ]]; then
+  id=${@: -1}
+  id=${id#id=}
+  for absent_id in ${MOCK_CONTAINER_ABSENT_IDS:-}; do
+    [[ $absent_id == "$id" ]] && exit 0
+  done
+  printf '%s' "$id"
+  exit 0
+fi
 case "$1 $2" in
+  "container ls"|"network ls")
+    case "$*" in
+      *io.sandboxed-code.role=sandbox) printf '%s' "${MOCK_SANDBOX_IDS:-}" ;;
+      *io.sandboxed-code.role=proxy) printf '%s' "${MOCK_PROXY_IDS:-}" ;;
+      *io.sandboxed-code.role=network) printf '%s' "${MOCK_NETWORK_IDS:-}" ;;
+      *--format*) printf '%s' "${MOCK_SESSION_IDS:-}" ;;
+      'network ls '*) printf '%s' "${MOCK_DISCOVERY_NETWORK_IDS:-}" ;;
+    esac
+    exit 0
+    ;;
+  "container inspect")
+    case "${@: -1}" in
+      "${MOCK_SANDBOX_IDS:-}")
+        inspect_status=${MOCK_SANDBOX_INSPECT_STATUS:-0}
+        inspect_error=${MOCK_SANDBOX_INSPECT_ERROR:-No such container}
+        inspect_state=${MOCK_SANDBOX_STATE:-exited}
+        ;;
+      "${MOCK_PROXY_IDS:-}")
+        inspect_status=${MOCK_PROXY_INSPECT_STATUS:-0}
+        inspect_error=${MOCK_PROXY_INSPECT_ERROR:-No such container}
+        inspect_state=${MOCK_PROXY_STATE:-exited}
+        ;;
+      *) inspect_status=0; inspect_state=exited ;;
+    esac
+    if [[ $inspect_status != 0 ]]; then
+      printf '%s\n' "$inspect_error" >&2
+      exit "$inspect_status"
+    fi
+    [[ $inspect_state != error ]] || exit 1
+    printf '%s\n' "$inspect_state"
+    exit 0
+    ;;
+  "network rm")
+    if [[ "${MOCK_NETWORK_RM_STATUS:-0}" != 0 ]]; then
+      printf '%s\n' "${MOCK_NETWORK_RM_ERROR:-network has attached containers}" >&2
+    fi
+    exit "${MOCK_NETWORK_RM_STATUS:-0}"
+    ;;
+  "rm "*)
+    container_id=${@: -1}
+    rm_status=0
+    for failed_id in ${MOCK_CONTAINER_RM_FAIL_IDS:-}; do
+      [[ $failed_id == "$container_id" ]] && rm_status=${MOCK_CONTAINER_RM_STATUS:-1}
+    done
+    if [[ $rm_status != 0 ]]; then
+      printf '%s\n' "${MOCK_CONTAINER_RM_ERROR:-No such container}" >&2
+    fi
+    exit "$rm_status"
+    ;;
+  "network inspect")
+    printf '%s\n' "${MOCK_NETWORK_SESSION:-}"
+    exit 0
+    ;;
   "image inspect")
     # build_egress_gateway_image: controls whether a `docker build` is triggered.
     [[ "${MOCK_DOCKER_IMAGE_EXISTS:-1}" == "1" ]] && exit 0 || exit 1

@@ -65,3 +65,18 @@ The wrapper works around this by resolving the gateway's IP on the internal
 network from the host (`docker inspect`) and passing it directly in the
 `HTTPS_PROXY`/`HTTP_PROXY` env vars. Never address the gateway by name from
 inside a `runsc` or `kata` container.
+
+## Stale session cleanup
+
+Both host wrappers sweep abandoned sessions before launch, including launches
+with `--no-egress-filter`. The sweep only considers Docker resources labeled
+`io.sandboxed-code.managed=1` with a matching session ID and role. It leaves
+unlabeled legacy resources and sessions with a live sandbox alone. Docker
+refuses to remove networks with remaining endpoints; the sweep does not
+disconnect them.
+
+The wrappers require host `flock` and coordinate through
+`$HOME/.sandboxed-code-locks`. Use the same host user and home directory for
+both wrappers against a given Docker daemon. Do not remove lock files while
+either wrapper may be running. Host-local locks do not coordinate launchers
+on different hosts sharing a remote daemon.

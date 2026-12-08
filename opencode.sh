@@ -13,6 +13,7 @@ set -euo pipefail
 # ── Resolve repo root (handles symlinked install, e.g. ~/bin/opencode) ───────
 REPO_ROOT="$(dirname "$(readlink -f "$0")")"
 source "$REPO_ROOT/lib/param_parsing.sh"
+source "$REPO_ROOT/lib/session_cleanup.sh"
 source "$REPO_ROOT/lib/egress_filter_setup.sh"
 
 # ── Config ────────────────────────────────────────────────────────────────────
@@ -36,18 +37,16 @@ parse_script_args "$@"
 NET=""
 GATEWAY_CONTAINER=""
 cleanup() {
+  end_sandbox_session
   if [[ -n "${KEY_TMPFILE:-}" ]]; then
     shred -u "$KEY_TMPFILE" 2>/dev/null || true
     rm -f "$KEY_TMPFILE"
   fi
-  if [[ -n "$GATEWAY_CONTAINER" ]]; then
-    sudo docker rm -f "$GATEWAY_CONTAINER" >/dev/null 2>&1 || true
-  fi
-  if [[ -n "$NET" ]]; then
-    sudo docker network rm "$NET" >/dev/null 2>&1 || true
-  fi
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # ── Define volumes and envs ───────────────────────────────────────────────────
 volumes=(-v "$WORKSPACE_DIR:/workspace" -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode")
@@ -87,6 +86,8 @@ run_flags=(
 )
 
 # ── Egress allowlist gateway (default-on) ─────────────────────────────────────
+begin_sandbox_session
+run_flags+=("${SESSION_LABELS[@]}" --label "$SANDBOX_ROLE_LABEL=sandbox")
 if [[ "$EGRESS_FILTER" == "0" ]]; then
   echo -e "\033[1mWARNING: Egress filtering is DISABLED (--no-egress-filter). The container has unrestricted outbound network access.\033[0m" >&2
 
@@ -95,7 +96,7 @@ if [[ "$EGRESS_FILTER" == "0" ]]; then
   sudo docker run "${run_flags[@]}" \
     "${volumes[@]}" \
     "${envs[@]}" \
-    "$IMAGE" "${PASSTHROUGH_ARGS[@]}" || status=$?
+    "$IMAGE" "${PASSTHROUGH_ARGS[@]}" {SANDBOX_LOCK_FD}>&- || status=$?
   exit "$status"
 fi
 
@@ -117,5 +118,5 @@ sudo docker run "${run_flags[@]}" \
   --network "$NET" \
   "${volumes[@]}" \
   "${envs[@]}" \
-  "$IMAGE" "${PASSTHROUGH_ARGS[@]}" || status=$?
+  "$IMAGE" "${PASSTHROUGH_ARGS[@]}" {SANDBOX_LOCK_FD}>&- || status=$?
 exit "$status"
