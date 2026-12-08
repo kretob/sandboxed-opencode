@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run Claude Code inside the same hardened, egress-filtered sandbox as OpenCode.
 # Usage: claude.sh [wrapper options] -- [claude arguments...]
+# Extra directories: --mount-ro dir, --mount-rw dir,
+#                    --mount-ro-as dir name, --mount-rw-as dir name
 
 set -euo pipefail
 
@@ -30,6 +32,10 @@ while [[ $# -gt 0 ]]; do
       shift
       PASSTHROUGH_ARGS=("$@")
       break
+      ;;
+    --mount-ro|--mount-rw|--mount-ro-as|--mount-rw-as)
+      parse_extra_mount_arg "$@"
+      shift "$EXTRA_MOUNT_ARG_COUNT"
       ;;
     -d|--dir|--runtime|--config-dir|--uid|--gid|--egress-allowlist)
       flag="$1"
@@ -109,6 +115,7 @@ volumes=(
   -v "$CLAUDE_CONFIG:$CONTAINER_HOME_DIR"
   -v "$KEY_TMPFILE:$KEY_PATH:ro"
 )
+append_extra_mounts
 envs=(
   -e "HOME=$CONTAINER_HOME_DIR"
   -e "CLAUDE_CONFIG_DIR=$CONTAINER_HOME_DIR"
