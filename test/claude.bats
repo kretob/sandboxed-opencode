@@ -168,7 +168,7 @@ setup() {
 @test "uses the internal gateway and injects the proxy environment" {
   run "$SCRIPT"
   assert_success
-  assert_docker_log_contains "network create --internal opencode-egress-net-"
+  assert_docker_log_contains "network create --internal --label io.sandboxed-code.managed=1"
   assert_output --partial "--network opencode-egress-net-"
   assert_output --partial "HTTPS_PROXY=http://172.30.0.5:3128"
   assert_output --partial "NO_PROXY=localhost,127.0.0.1"
@@ -176,10 +176,22 @@ setup() {
 }
 
 @test "cleans up the gateway after the Claude session" {
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  printf -v MOCK_NETWORK_IDS '%064d' 3
+  export MOCK_PROXY_IDS MOCK_NETWORK_IDS
   run "$SCRIPT"
   assert_success
-  assert_docker_log_contains "rm -f opencode-egress-gw-"
-  assert_docker_log_contains "network rm opencode-egress-net-"
+  assert_docker_log_contains "rm -f $MOCK_PROXY_IDS"
+  assert_docker_log_contains "network rm $MOCK_NETWORK_IDS"
+}
+
+@test "Claude startup sweeps an abandoned shared session without an egress gateway of its own" {
+  export MOCK_SESSION_IDS=11111111-1111-4111-8111-111111111111
+  printf -v MOCK_PROXY_IDS '%064d' 2
+  export MOCK_PROXY_IDS
+  run "$SCRIPT" --no-egress-filter
+  assert_success
+  assert_docker_log_contains "rm -f $MOCK_PROXY_IDS"
 }
 
 @test "accepts a selected allowlist without changing the default" {

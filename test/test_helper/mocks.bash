@@ -14,7 +14,39 @@ if [[ -n "${DOCKER_CALL_LOG:-}" ]]; then
 fi
 
 # ── Special-cased subcommands used by lib/egress_filter_setup.sh ─────────────
+if [[ "$2" == inspect && "$*" == *io.sandboxed-code.managed* ]]; then
+  session=$(sed -n 's/.*--filter label=io\.sandboxed-code\.session=\([^ ]*\).*/\1/p' "$DOCKER_CALL_LOG" | tail -1)
+  case "${@: -1}" in
+    "$MOCK_SANDBOX_IDS") role=sandbox ;;
+    "$MOCK_PROXY_IDS") role=proxy ;;
+    "$MOCK_NETWORK_IDS") role=network ;;
+  esac
+  printf '1 %s %s\n' "$session" "$role"
+  exit 0
+fi
 case "$1 $2" in
+  "container ls"|"network ls")
+    case "$*" in
+      *io.sandboxed-code.role=sandbox) printf '%s' "${MOCK_SANDBOX_IDS:-}" ;;
+      *io.sandboxed-code.role=proxy) printf '%s' "${MOCK_PROXY_IDS:-}" ;;
+      *io.sandboxed-code.role=network) printf '%s' "${MOCK_NETWORK_IDS:-}" ;;
+      *--format*) printf '%s' "${MOCK_SESSION_IDS:-}" ;;
+      'network ls '*) printf '%s' "${MOCK_DISCOVERY_NETWORK_IDS:-}" ;;
+    esac
+    exit 0
+    ;;
+  "container inspect")
+    [[ ${MOCK_SANDBOX_STATE:-exited} != error ]] || exit 1
+    printf '%s\n' "${MOCK_SANDBOX_STATE:-exited}"
+    exit 0
+    ;;
+  "network rm")
+    exit "${MOCK_NETWORK_RM_STATUS:-0}"
+    ;;
+  "network inspect")
+    printf '%s\n' "${MOCK_NETWORK_SESSION:-}"
+    exit 0
+    ;;
   "image inspect")
     # build_egress_gateway_image: controls whether a `docker build` is triggered.
     [[ "${MOCK_DOCKER_IMAGE_EXISTS:-1}" == "1" ]] && exit 0 || exit 1

@@ -84,18 +84,16 @@ fi
 NET=""
 GATEWAY_CONTAINER=""
 cleanup() {
+  end_sandbox_session
   if [[ -n "${KEY_TMPFILE:-}" ]]; then
     sudo shred -u "$KEY_TMPFILE" 2>/dev/null || true
     sudo rm -f "$KEY_TMPFILE" 2>/dev/null || true
   fi
-  if [[ -n "$GATEWAY_CONTAINER" ]]; then
-    sudo docker rm -f "$GATEWAY_CONTAINER" >/dev/null 2>&1 || true
-  fi
-  if [[ -n "$NET" ]]; then
-    sudo docker network rm "$NET" >/dev/null 2>&1 || true
-  fi
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 validate_litellm_params claude
 # The file stays mode 0600; match its ownership to the container user rather
@@ -147,6 +145,8 @@ fi
 # CLI settings take precedence over project/user settings, keeping the mounted
 # key helper in effect even when a workspace supplies its own settings.json.
 claude_settings="{\"apiKeyHelper\":\"cat $KEY_PATH\"}"
+begin_sandbox_session
+run_flags+=("${SESSION_LABELS[@]}" --label "$SANDBOX_ROLE_LABEL=sandbox")
 if [[ "$EGRESS_FILTER" == "0" ]]; then
   echo -e "\033[1mWARNING: Egress filtering is DISABLED (--no-egress-filter). The container has unrestricted outbound network access.\033[0m" >&2
 else
@@ -165,5 +165,5 @@ fi
 
 status=0
 sudo docker run "${run_flags[@]}" "${volumes[@]}" "${envs[@]}" \
-  "$IMAGE" --settings "$claude_settings" "${PASSTHROUGH_ARGS[@]}" || status=$?
+  "$IMAGE" --settings "$claude_settings" "${PASSTHROUGH_ARGS[@]}" {SANDBOX_LOCK_FD}>&- || status=$?
 exit "$status"
