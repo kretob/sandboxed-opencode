@@ -128,6 +128,8 @@ opencode --provider gcp [-d /path/to/workspace] [arguments...]
 | Flag | Environment Variable | Default | Description |
 |---|---|---|---|
 | `-d`, `--dir` | `OPENCODE_WORKSPACE_DIR` | `$(pwd)` | Host workspace directory mounted to `/workspace`. |
+| `--mount-ro PATH` / `--mount-rw PATH` | — | — | Add a read-only / read-write directory under `/extra` using its resolved basename. Repeatable. |
+| `--mount-ro-as PATH NAME` / `--mount-rw-as PATH NAME` | — | — | Add a read-only / read-write directory at `/extra/NAME`. Repeatable. |
 | `--provider` | `OPENCODE_PROVIDER_TYPE` | `litellm` | AI provider to use (`litellm` or `gcp`). |
 | `--runtime` | `OPENCODE_CONTAINER_RUNTIME` | `runsc` | Sandbox runtime (e.g. `runsc`, `kata`). |
 | `--config-dir` | `OPENCODE_CONFIG` | `$HOME/.config/opencode` | Host config directory mounted to the container's config path. |
@@ -137,6 +139,33 @@ opencode --provider gcp [-d /path/to/workspace] [arguments...]
 | `--egress-allowlist` | `OPENCODE_EGRESS_ALLOWLIST` | `egress/allowlist.conf` | Path to the domain allowlist used by the egress gateway. |
 
 All other arguments are passed through directly to the OpenCode engine in the container.
+
+### Additional directories
+
+Both wrappers accept repeatable options for extra host directories:
+
+```bash
+opencode --mount-ro ../reference-docs --mount-rw-as ../shared-library shared
+claude --mount-ro-as ../reference-docs docs --mount-rw ../shared-library -- -p 'Review /extra/docs'
+```
+
+`--mount-ro` and `--mount-rw` derive the name from the resolved host directory's
+basename; the `-as` forms take an explicit name. Each directory appears at
+`/extra/NAME`, while the main workspace remains at `/workspace`. Sources must
+be existing directories. Names must be nonempty single path components other
+than `.` or `..`, without `:` or a newline; source paths cannot contain `:`
+or a newline either. Destination names must be unique, including between
+derived and explicit names. Use an `-as` option for paths such as `/` that
+have no usable basename. The wrapper prints each mount and access mode before
+launch. OpenCode consumes these wrapper flags rather than passing them through;
+for Claude, put them before `--`.
+
+Tell the agent where to find an extra directory: mounting it does not
+necessarily add it to the agent's project context or permissions. Host
+UID/GID permissions still apply. A read-only mount prevents writes through
+that mount, but the same files may remain writable through another writable
+mount. Recursive read-only behavior for nested mounts depends on the Docker
+and runtime setup and should be checked on the target host.
 
 ---
 
@@ -167,7 +196,7 @@ claude -d /path/to/workspace -- -p 'Summarize this project'
 claude -- # interactive session in the current directory
 ```
 
-Wrapper options go **before** `--`; Claude Code flags and prompts go **after** it. The wrapper accepts `-d`/`--dir`, `--runtime`, `--config-dir`, `--uid`, `--gid`, `--egress-allowlist`, and `--no-egress-filter`. Unknown wrapper flags fail with an error. It uses a TTY when stdin and stdout are terminals, and runs without one for pipelines and `-p` invocations.
+Wrapper options go **before** `--`; Claude Code flags and prompts go **after** it. The wrapper accepts `-d`/`--dir`, `--runtime`, `--config-dir`, `--uid`, `--gid`, `--egress-allowlist`, `--no-egress-filter`, and the [additional directory options](#additional-directories). Unknown wrapper flags fail with an error. It uses a TTY when stdin and stdout are terminals, and runs without one for pipelines and `-p` invocations.
 
 | Variable | Default | Purpose |
 |---|---|---|

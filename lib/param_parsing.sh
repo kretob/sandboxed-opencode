@@ -1,11 +1,79 @@
 #!/usr/bin/env bash
 
+# Additional bind mounts shared by both wrappers. Each array uses the same index.
+EXTRA_MOUNT_SOURCES=()
+EXTRA_MOUNT_NAMES=()
+EXTRA_MOUNT_MODES=()
+
+# Parse and validate one --mount-{ro,rw}[-as] option. The caller shifts by
+# EXTRA_MOUNT_ARG_COUNT after this function returns.
+parse_extra_mount_arg() {
+    local flag="$1" source name mode existing
+    case "$flag" in
+        --mount-ro|--mount-ro-as) mode=ro ;;
+        --mount-rw|--mount-rw-as) mode=rw ;;
+    esac
+    EXTRA_MOUNT_ARG_COUNT=2
+    [[ "$flag" == *-as ]] && EXTRA_MOUNT_ARG_COUNT=3
+    if [[ $# -lt $EXTRA_MOUNT_ARG_COUNT || -z "${2:-}" || "${2:-}" == --* ]]; then
+        echo "ERROR: $flag requires a directory path." >&2
+        return 1
+    fi
+    if [[ $EXTRA_MOUNT_ARG_COUNT -eq 3 && ( -z "${3:-}" || "${3:-}" == --* ) ]]; then
+        echo "ERROR: $flag requires a directory path and a container-side name." >&2
+        return 1
+    fi
+    if [[ "$2" == *$'\n'* || ! -d "$2" ]] ||
+       ! IFS= read -r -d '' source < <(realpath -ze -- "$2"); then
+        echo "ERROR: $flag source must be an existing directory: $2" >&2
+        return 1
+    fi
+    # Docker's -v syntax uses ':' as a separator. Newlines would make the
+    # pre-launch summary misleading, so reject those in resolved paths too.
+    if [[ "$source" == *:* || "$source" == *$'\n'* ]]; then
+        echo "ERROR: $flag source cannot contain ':' or a newline: $source" >&2
+        return 1
+    fi
+    if [[ $EXTRA_MOUNT_ARG_COUNT -eq 3 ]]; then
+        name="$3"
+    else
+        name="${source##*/}"
+    fi
+    if [[ -z "$name" || "$name" == . || "$name" == .. || "$name" == */* || "$name" == *:* || "$name" == *$'\n'* ]]; then
+        echo "ERROR: $flag requires a valid single-component container-side name (use an -as flag if needed)." >&2
+        return 1
+    fi
+    for existing in "${EXTRA_MOUNT_NAMES[@]}"; do
+        if [[ "$name" == "$existing" ]]; then
+            echo "ERROR: Duplicate extra mount destination: /extra/$name" >&2
+            return 1
+        fi
+    done
+    EXTRA_MOUNT_SOURCES+=("$source")
+    EXTRA_MOUNT_NAMES+=("$name")
+    EXTRA_MOUNT_MODES+=("$mode")
+}
+
+append_extra_mounts() {
+    local i source destination mode
+    for ((i = 0; i < ${#EXTRA_MOUNT_SOURCES[@]}; i++)); do
+        source="${EXTRA_MOUNT_SOURCES[i]}"
+        destination="/extra/${EXTRA_MOUNT_NAMES[i]}"
+        mode="${EXTRA_MOUNT_MODES[i]}"
+        volumes+=(-v "$source:$destination:$mode")
+        printf 'Extra mount (%s): %q -> %q\n' "$mode" "$source" "$destination" >&2
+    done
+}
 
 # ── Parse script flags (--dir, --runtime, --provider, --config-dir, --uid, --gid) ─
 parse_script_args() {
     PASSTHROUGH_ARGS=()
     while [[ $# -gt 0 ]]; do
     case "$1" in
+        --mount-ro|--mount-rw|--mount-ro-as|--mount-rw-as)
+        parse_extra_mount_arg "$@"
+        shift "$EXTRA_MOUNT_ARG_COUNT"
+        ;;
         -d|--dir)
         [[ -z "${2:-}" ]] && { echo "ERROR: --dir requires a path argument."; exit 1; }
         WORKSPACE_DIR="$(realpath "$2")"

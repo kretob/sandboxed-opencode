@@ -3,6 +3,8 @@
 # opencode.sh — Run OpenCode in a gVisor-sandboxed Docker container
 # Usage: ./opencode.sh [-d mounted-dir] [--runtime runtime] [--provider litellm|gcp]
 #                       [--config-dir dir] [--uid uid] [--gid gid]
+#                       [--mount-ro dir] [--mount-rw dir]
+#                       [--mount-ro-as dir name] [--mount-rw-as dir name]
 #                       [--no-egress-filter] [--egress-allowlist path] [opencode arguments...]
 # Place this script in your PATH (e.g. ~/bin/opencode) for global access.
 
@@ -49,6 +51,7 @@ trap cleanup EXIT
 
 # ── Define volumes and envs ───────────────────────────────────────────────────
 volumes=(-v "$WORKSPACE_DIR:/workspace" -v "$OPENCODE_CONFIG:$CONTAINER_HOME_DIR/.config/opencode")
+append_extra_mounts
 envs=(-e "HOME=$CONTAINER_HOME_DIR" -e "OPENCODE_CONFIG_ROOT=$CONTAINER_HOME_DIR/.config/opencode")
 
 if [[ "$PROVIDER_TYPE" == "litellm" ]]; then
